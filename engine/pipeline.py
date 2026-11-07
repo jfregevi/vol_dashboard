@@ -41,7 +41,7 @@ SERIES = ["VIX9D", "VIX", "VIX3M", "VIX6M", "SKEW", "VVIX", "SPX"]
 
 # Refresh interval advertised in the app (in minutes). Default = once a day.
 # The real schedule is the cron line in .github/workflows/refresh.yml.
-REFRESH_MINUTES = int(os.getenv("VOL_REFRESH_MINUTES", "60"))
+REFRESH_MINUTES = int(os.getenv("VOL_REFRESH_MINUTES", "1440"))
 
 # Every successful download is saved here. If Cboe is unreachable later,
 # the app falls back to these files instead of crashing.
