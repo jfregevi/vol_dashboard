@@ -1,0 +1,6 @@
+node_modules/
+dist/
+__pycache__/
+.venv/
+engine/data/
+web/public/data/*.json
