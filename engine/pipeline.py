@@ -1,11 +1,6 @@
 """
 pipeline.py - data download, volatility indicators and historical statistics.
 
-This file has no UI code: it only turns raw Cboe CSV files into clean tables.
-You can run it on its own to check the data before launching the app:
-
-    python pipeline.py
-
 What it produces (see get_data() at the bottom):
     ts        one row per trading day: VIX family, SKEW, VVIX, SPX, spreads, realized vol, VRP
     stats     rolling percentiles and z-scores of the main metrics (1-year and 5-year windows)
@@ -24,14 +19,14 @@ import pandas as pd
 import requests
 from numpy.lib.stride_tricks import sliding_window_view
 
-# =============================================================================
-# 1. SETTINGS (everything you may want to tweak is here)
-# =============================================================================
+
+
+# 1. SETTINGS
 
 # Cboe publishes the full history of its indices as free CSV files at this address.
 BASE_URL = "https://cdn.cboe.com/api/global/us_indices/daily_prices"
 
-# Series to download. File name pattern: {BASE_URL}/{NAME}_History.csv
+# Series to download :
 #   VIX9D / VIX / VIX3M / VIX6M : implied vol of S&P 500 options at 9d / 30d / 3m / 6m
 #   SKEW                        : Cboe tail-risk (skew) index
 #   VVIX                        : implied vol of VIX options ("vol of vol")
@@ -47,7 +42,7 @@ REFRESH_MINUTES = int(os.getenv("VOL_REFRESH_MINUTES", "1440"))
 # the app falls back to these files instead of crashing.
 CACHE_DIR = Path(os.getenv("VOL_CACHE_DIR", Path(__file__).parent / "data" / "cache"))
 
-# Look-back windows for percentiles / z-scores, in trading days (252 ~ 1 year).
+# Look-back windows for percentiles / z-scores, in trading days (where 252 ~ 1 year).
 WINDOWS = {"1y": 252, "5y": 1260}
 
 # Metrics for which we compute percentiles and z-scores.
@@ -57,9 +52,9 @@ STAT_METRICS = ["VIX", "spread_3m_1m", "SKEW", "VVIX", "IV_RV_gap", "VRP"]
 HTTP_HEADERS = {"User-Agent": "Mozilla/5.0 (vol-dashboard personal project)"}
 
 
-# =============================================================================
+
+
 # 2. DOWNLOAD AND PARSE
-# =============================================================================
 
 def parse_cboe_csv(text: str, name: str) -> pd.Series:
     """Turn the text of a Cboe *_History.csv into a Series of daily closing levels.
@@ -121,9 +116,9 @@ def load_raw() -> tuple[pd.DataFrame, list[str]]:
     return pd.concat(columns, axis=1, sort=True), warnings
 
 
-# =============================================================================
+
+
 # 3. INDICATORS
-# =============================================================================
 
 def build_dataset(raw: pd.DataFrame) -> pd.DataFrame:
     """Add spreads, realized volatility and the variance risk premium to the raw table."""
@@ -162,9 +157,9 @@ def build_dataset(raw: pd.DataFrame) -> pd.DataFrame:
     return ts
 
 
-# =============================================================================
+
+
 # 4. HISTORICAL STATISTICS (percentile and z-score)
-# =============================================================================
 
 def rolling_percentile(s: pd.Series, window: int) -> pd.Series:
     """Percentile rank (0-100) of each value within the `window` observations ending on it.
@@ -217,9 +212,9 @@ def make_snapshot(ts: pd.DataFrame, stats: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame.from_dict(rows, orient="index")
 
 
-# =============================================================================
+
+
 # 5. DASHBOARD HELPERS (verdict convention, premium range, stress episodes)
-# =============================================================================
 
 # Verdict convention shared with the web app (written to meta.json):
 # a value below the LOW percentile of its window is "low", above the HIGH percentile "high".
@@ -266,9 +261,10 @@ def find_stress_episodes(ts: pd.DataFrame, n: int = 5, min_gap: int = 60) -> lis
     ]
 
 
-# =============================================================================
+
+
+
 # 6. ENTRY POINT USED BY THE EXPORT SCRIPT
-# =============================================================================
 
 def get_data() -> dict:
     """Download everything and compute every table the dashboard needs."""
