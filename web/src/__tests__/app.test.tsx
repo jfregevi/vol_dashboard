@@ -163,15 +163,15 @@ describe('surface page', () => {
     expect((screen.getByRole('combobox', { name: 'Smile tenor' }) as HTMLSelectElement).value).toBe('1');
     expect(screen.getByRole('heading', { level: 2, name: /Smile.*1m.*31 DTE/ })).toBeTruthy();
     expect(document.querySelectorAll('.recharts-line').length).toBe(1);
-    expect(document.querySelectorAll('.recharts-scatter').length).toBe(2);
-    expect(screen.getByText('Fitted OTM smile')).toBeTruthy();
-    expect(screen.getByText('OTM puts')).toBeTruthy();
-    expect(screen.getByText('OTM calls')).toBeTruthy();
+    expect(document.querySelectorAll('.recharts-scatter-symbol').length).toBe(0);
+    expect(document.querySelectorAll('#smile-side-gradient stop').length).toBe(4);
     const smileYTicks = Array.from(document.querySelectorAll('.recharts-yAxis .recharts-cartesian-axis-tick-value'))
       .map((tick) => Number.parseFloat(tick.textContent ?? ''));
     expect(smileYTicks.every((tick) => tick > 10 && tick < 50)).toBe(true);
     expect(document.querySelector('.recharts-reference-line')).toBeTruthy();
-    expect(screen.getByText(/Solid line: shape-preserving fitted IV curve/)).toBeTruthy();
+    expect(document.body.textContent).toContain('Green: OTM puts (K/S < 1.00)');
+    expect(document.body.textContent).toContain('Red: OTM calls (K/S > 1.00)');
+    expect(document.body.textContent).toContain('avoids noisy, illiquid deep-ITM Yahoo quotes');
   });
 });
 

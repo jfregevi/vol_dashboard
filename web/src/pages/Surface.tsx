@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CartesianGrid, ComposedChart, Legend, Line, ReferenceLine, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis } from 'recharts';
+import { CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { COLORS } from '../config';
 import { fullDate } from '../lib/format';
 import type { SurfaceSnapshot } from '../types';
@@ -18,16 +18,21 @@ export function Surface({ surface }: { surface: SurfaceSnapshot }) {
       ivPct: selected.smile.smileIvPct[index],
     }))
     : [];
-  const putPoints = selected?.smile.marketPoints.filter((point) => point.optionType === 'put') ?? [];
-  const callPoints = selected?.smile.marketPoints.filter((point) => point.optionType === 'call') ?? [];
-  const smileValues = [
-    ...smileRows.flatMap((row) => row.ivPct == null ? [] : [row.ivPct]),
-    ...putPoints.map((point) => point.ivPct),
-    ...callPoints.map((point) => point.ivPct),
-  ];
+  const fittedRows = smileRows.filter(
+    (row): row is { moneyness: number; ivPct: number } => row.ivPct != null,
+  );
+  const smileValues = fittedRows.map((row) => row.ivPct);
   const hasSmile = smileValues.length > 0;
   const minSmileIv = hasSmile ? Math.min(...smileValues) : 0;
   const maxSmileIv = hasSmile ? Math.max(...smileValues) : 1;
+  const minMoneyness = fittedRows[0]?.moneyness ?? 0.85;
+  const maxMoneyness = fittedRows[fittedRows.length - 1]?.moneyness ?? 1.15;
+  const gradientOffset = (moneyness: number) => {
+    if (maxMoneyness === minMoneyness) return 50;
+    return Math.max(0, Math.min(100, ((moneyness - minMoneyness) / (maxMoneyness - minMoneyness)) * 100));
+  };
+  const atmGradientStart = gradientOffset(0.995);
+  const atmGradientEnd = gradientOffset(1.005);
   const yPadding = Math.max(1, (maxSmileIv - minSmileIv) * 0.12);
   const yDomain: [number, number] = [
     Math.max(0, Math.floor(minSmileIv - yPadding)),
@@ -110,18 +115,29 @@ export function Surface({ surface }: { surface: SurfaceSnapshot }) {
                       formatter={(value: number, name: string) => [`${Number(value).toFixed(1)}%`, name]}
                       labelFormatter={(value: number) => `K/S ${Number(value).toFixed(2)}`}
                     />
-                    <Legend verticalAlign="top" height={28} />
+                    <defs>
+                      <linearGradient id="smile-side-gradient" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stopColor={COLORS.green} />
+                        <stop offset={`${atmGradientStart}%`} stopColor={COLORS.green} />
+                        <stop offset={`${atmGradientEnd}%`} stopColor={COLORS.red} />
+                        <stop offset="100%" stopColor={COLORS.red} />
+                      </linearGradient>
+                    </defs>
                     <ReferenceLine x={1} stroke={COLORS.grey} strokeDasharray="4 4" />
-                    <Line name="Fitted OTM smile" dataKey="ivPct" stroke={COLORS.navy} strokeWidth={2.25} dot={false} connectNulls={false} isAnimationActive={false} type="linear" />
-                    <Scatter name="OTM puts" data={putPoints} dataKey="ivPct" fill={COLORS.green} shape="circle" isAnimationActive={false} />
-                    <Scatter name="OTM calls" data={callPoints} dataKey="ivPct" fill={COLORS.red} shape="circle" isAnimationActive={false} />
+                    <Line name="OTM smile" dataKey="ivPct" stroke="url(#smile-side-gradient)" strokeWidth={2.5} dot={false} activeDot={false} connectNulls={false} isAnimationActive={false} type="linear" />
                   </ComposedChart>
                 </ResponsiveContainer>
               </div>
             ) : (
               <p className="surface-plot-empty">No reliable smile quotes are available for this tenor.</p>
             )}
-            <p className="muted small">Solid line: shape-preserving fitted IV curve. Dots: filtered market quotes (green puts, red calls); ATM values blend by volume and bid/ask spread, tapering to the OTM quote at each edge. Gaps are left blank rather than extrapolated.</p>
+            <p className="muted small">
+              <span style={{ color: COLORS.green, fontWeight: 600 }}>Green: OTM puts (K/S &lt; 1.00)</span>
+              {' · '}
+              <span style={{ color: COLORS.red, fontWeight: 600 }}>Red: OTM calls (K/S &gt; 1.00)</span>
+              {' · '}
+              Using OTM options avoids noisy, illiquid deep-ITM Yahoo quotes while keeping one continuous smile.
+            </p>
           </article>
         </>
       )}
