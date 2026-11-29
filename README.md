@@ -13,12 +13,12 @@ An interactive dashboard for monitoring **S&P 500 implied volatility**, market r
 
 | View | Description | Code |
 | --- | --- | --- |
-| **Overview** | Current market readings, regime status, and summary signals | [`OverviewPage.tsx`](web/src/pages/OverviewPage.tsx) |
-| **Key Indicators** | Historical time series for VIX, SKEW, VVIX, and spot–volatility correlation | [`IndicatorsPage.tsx`](web/src/pages/IndicatorsPage.tsx) |
-| **Regime** | Implied-volatility term structure (`VIX9D` to `VIX6M`) and backwardation episodes | [`RegimePage.tsx`](web/src/pages/RegimePage.tsx) |
-| **Premium** | Variance risk premium comparing VIX against 21-day realized volatility | [`PremiumPage.tsx`](web/src/pages/PremiumPage.tsx) |
-| **Context** | Rolling historical percentiles and z-scores across multiple lookback windows | [`ContextPage.tsx`](web/src/pages/ContextPage.tsx) |
-| **Surface** | Single-day `SPY` implied-volatility smile (2D) and term-structure surface (3D) | [`SurfacePage.tsx`](web/src/pages/SurfacePage.tsx) |
+| **Overview** | Current market readings, regime status, and summary signals | [`OverviewPage.tsx`](web/src/pages/Overview.tsx) |
+| **Key Indicators** | Historical time series for VIX, SKEW, VVIX, and spot–volatility correlation | [`IndicatorsPage.tsx`](web/src/pages/KeyIndicators.tsx) |
+| **Regime** | Implied-volatility term structure (`VIX9D` to `VIX6M`) and backwardation episodes | [`RegimePage.tsx`](web/src/pages/Regime.tsx) |
+| **Premium** | Variance risk premium comparing VIX against 21-day realized volatility | [`PremiumPage.tsx`](web/src/pages/Premium.tsx) |
+| **Context** | Rolling historical percentiles and z-scores across multiple lookback windows | [`ContextPage.tsx`](web/src/pages/Context.tsx) |
+| **Surface** | Single-day `SPY` implied-volatility smile (2D) and term-structure surface (3D) | [`SurfacePage.tsx`](web/src/pages/Surface.tsx) |
 | **Help** | In-app definitions, formulas, and reading guides | [`content.ts`](web/src/content.ts) |
 
 ## Project Structure
