@@ -1,5 +1,3 @@
-// All user-facing text. Markup: **bold**, $inline latex$, lines starting "- " are bullets,
-// lines wrapped in $$...$$ are display formulas. String.raw keeps the LaTeX backslashes as written.
 import type { WindowKey } from './types';
 
 const R = String.raw;
