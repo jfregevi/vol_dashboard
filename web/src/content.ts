@@ -223,11 +223,11 @@ export const HELP: HelpSection[] = [
   {
     id: 'surface', title: 'Single-day volatility surface',
     body: [
-      'Surface uses the current SPY option chain from Yahoo Finance. Expirations are matched to target tenors (1w, 1m, 2m, 3m and 6m); the displayed DTE is the actual calendar-day distance to the chosen expiration.',
+      'Surface uses the current SPY option chain from Yahoo Finance. Expirations are matched to nine distinct target tenors (1w, 2w, 3w, 1m, 6w, 2m, 3m, 4m and 6m); the displayed DTE is the actual calendar-day distance to the chosen expiration.',
       R`$$\text{Moneyness} = K/S$$`,
-      'The unified smile uses puts for K/S below 0.99, calls above 1.01, and averages valid puts and calls in the 0.99–1.01 ATM band. Quotes on the wrong side of the underlying are excluded.',
+      'The unified smile uses OTM puts for K/S below 0.99, OTM calls above 1.01, and a volume/bid-ask-spread-weighted blend of valid puts and calls in the 0.99–1.01 ATM band, tapered to the corresponding OTM side at each edge. Quotes on the wrong side of the underlying are excluded.',
       'Quotes need open interest of at least 10 or daily volume of at least 5, a positive bid, a non-crossed market, and a relative bid/ask spread no wider than 25% of the midpoint. Trades older than 5 calendar days are rejected as a stale-quote proxy; Yahoo does not provide a separate bid-update timestamp here. Implied volatility must be between 5% and 90%.',
-      'The 0.85–1.15 K/S grid uses local median filtering for isolated spikes and linear interpolation between nearby observations. Wide gaps and values outside the observed range stay blank. The 3D surface is rendered with Plotly WebGL; the 2D smile uses a linear curve and a dynamic volatility axis.',
+      'A shape-preserving PCHIP fit is sampled on 61 K/S points from 0.85 to 1.15 (step 0.005), with local median filtering for isolated spikes. Quotes within half a grid step snap to the nearest node; wide gaps and more distant values remain blank rather than being extrapolated. The 2D smile overlays this fitted curve with the cleaned OTM strike quotes; the 3D Plotly WebGL surface uses the same dense grid.',
       'This is one captured snapshot, not a history. There are no historical surface percentiles, and the dashboard does not infer rich/cheap trades or option structures from it.',
     ],
   },

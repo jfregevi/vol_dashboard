@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { CartesianGrid, ComposedChart, Legend, Line, ReferenceLine, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis } from 'recharts';
 import { COLORS } from '../config';
 import { fullDate } from '../lib/format';
 import type { SurfaceSnapshot } from '../types';
@@ -18,7 +18,13 @@ export function Surface({ surface }: { surface: SurfaceSnapshot }) {
       ivPct: selected.smile.smileIvPct[index],
     }))
     : [];
-  const smileValues = smileRows.flatMap((row) => row.ivPct == null ? [] : [row.ivPct]);
+  const putPoints = selected?.smile.marketPoints.filter((point) => point.optionType === 'put') ?? [];
+  const callPoints = selected?.smile.marketPoints.filter((point) => point.optionType === 'call') ?? [];
+  const smileValues = [
+    ...smileRows.flatMap((row) => row.ivPct == null ? [] : [row.ivPct]),
+    ...putPoints.map((point) => point.ivPct),
+    ...callPoints.map((point) => point.ivPct),
+  ];
   const hasSmile = smileValues.length > 0;
   const minSmileIv = hasSmile ? Math.min(...smileValues) : 0;
   const maxSmileIv = hasSmile ? Math.max(...smileValues) : 1;
@@ -39,7 +45,7 @@ export function Surface({ surface }: { surface: SurfaceSnapshot }) {
         )}
       </header>
       <div className="banner surface-note" role="note">
-        Single-day snapshot only: no historical comparison or percentiles yet. Moneyness is K/S (strike ÷ spot): puts below 0.99, an average of valid puts and calls from 0.99 to 1.01, and calls above 1.01.
+        Single-day snapshot only: no historical comparison or percentiles yet. Moneyness is K/S (strike ÷ spot): OTM puts below 0.99, a volume/spread-weighted blend of valid puts and calls from 0.99 to 1.01 that tapers to the OTM side at each edge, and OTM calls above 1.01.
         {surface.snapshotTimestamp && <> Captured {surface.snapshotTimestamp}.</>}
       </div>
 
@@ -56,7 +62,7 @@ export function Surface({ surface }: { surface: SurfaceSnapshot }) {
             <div className="surface-heading">
               <div>
                 <h2>{surface.symbol} implied-volatility surface</h2>
-                <p className="muted small">Interactive WebGL surface · axes show K/S, actual DTE and implied volatility.</p>
+                <p className="muted small">Interactive WebGL surface · 61 K/S points · actual DTE and implied volatility.</p>
               </div>
             </div>
             <Surface3D surface={surface} onSelectTenor={setSelectedIndex} />
@@ -84,8 +90,8 @@ export function Surface({ surface }: { surface: SurfaceSnapshot }) {
             </div>
             {hasSmile ? (
               <div className="chart surface-smile-chart">
-                <ResponsiveContainer width="100%" height={340}>
-                  <LineChart data={smileRows} margin={{ top: 8, right: 18, bottom: 8, left: 8 }}>
+                <ResponsiveContainer width="100%" height={360}>
+                  <ComposedChart data={smileRows} margin={{ top: 8, right: 18, bottom: 28, left: 8 }}>
                     <CartesianGrid stroke={COLORS.grid} vertical={false} />
                     <XAxis
                       dataKey="moneyness"
@@ -101,18 +107,21 @@ export function Surface({ surface }: { surface: SurfaceSnapshot }) {
                       label={{ value: 'Implied volatility', angle: -90, position: 'insideLeft' }}
                     />
                     <Tooltip
-                      formatter={(value: number) => [`${Number(value).toFixed(1)}%`, 'OTM IV']}
+                      formatter={(value: number, name: string) => [`${Number(value).toFixed(1)}%`, name]}
                       labelFormatter={(value: number) => `K/S ${Number(value).toFixed(2)}`}
                     />
+                    <Legend verticalAlign="top" height={28} />
                     <ReferenceLine x={1} stroke={COLORS.grey} strokeDasharray="4 4" />
-                    <Line name="OTM smile" dataKey="ivPct" stroke={COLORS.navy} dot={false} connectNulls={false} isAnimationActive={false} type="linear" />
-                  </LineChart>
+                    <Line name="Fitted OTM smile" dataKey="ivPct" stroke={COLORS.navy} strokeWidth={2.25} dot={false} connectNulls={false} isAnimationActive={false} type="linear" />
+                    <Scatter name="OTM puts" data={putPoints} dataKey="ivPct" fill={COLORS.green} shape="circle" isAnimationActive={false} />
+                    <Scatter name="OTM calls" data={callPoints} dataKey="ivPct" fill={COLORS.red} shape="circle" isAnimationActive={false} />
+                  </ComposedChart>
                 </ResponsiveContainer>
               </div>
             ) : (
               <p className="surface-plot-empty">No reliable smile quotes are available for this tenor.</p>
             )}
-            <p className="muted small">The OTM smile uses puts below 0.99, calls above 1.01, and averages both sides in the ATM band. Gaps are left blank rather than extrapolated.</p>
+            <p className="muted small">Solid line: shape-preserving fitted IV curve. Dots: filtered market quotes (green puts, red calls); ATM values blend by volume and bid/ask spread, tapering to the OTM quote at each edge. Gaps are left blank rather than extrapolated.</p>
           </article>
         </>
       )}

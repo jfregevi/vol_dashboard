@@ -52,6 +52,14 @@ export interface SurfaceTenor {
 
 export interface SurfaceSmile extends SurfaceTenor {
   smileIvPct: (number | null)[];
+  marketPoints: SurfaceMarketPoint[];
+}
+
+export interface SurfaceMarketPoint {
+  moneyness: number;
+  strike: number;
+  optionType: 'put' | 'call';
+  ivPct: number;
 }
 
 export interface SurfaceSnapshot {

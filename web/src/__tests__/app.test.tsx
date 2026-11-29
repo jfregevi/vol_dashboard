@@ -107,7 +107,7 @@ describe('surface page', () => {
   });
 
   it('renders the Plotly surface and unified smile with ordered K/S and synced tenor selection', async () => {
-    const grid = Array.from({ length: 31 }, (_, index) => Number((0.85 + index * 0.01).toFixed(2)));
+    const grid = Array.from({ length: 61 }, (_, index) => Number((0.85 + index * 0.005).toFixed(3)));
     const smile = grid.map((moneyness) => 20 + Math.abs(moneyness - 1) * 100);
     const longerSmile = smile.map((iv) => iv + 2);
     surfaceOverride = {
@@ -124,8 +124,22 @@ describe('surface page', () => {
       ],
       ivPct: [smile, longerSmile],
       smiles: [
-        { label: '1w', targetDte: 7, expiration: '2026-12-05', dte: 8, smileIvPct: smile },
-        { label: '1m', targetDte: 30, expiration: '2026-12-28', dte: 31, smileIvPct: longerSmile },
+        {
+          label: '1w', targetDte: 7, expiration: '2026-12-05', dte: 8, smileIvPct: smile,
+          marketPoints: [
+            { moneyness: 0.97, strike: 485, optionType: 'put', ivPct: 23.8 },
+            { moneyness: 0.99, strike: 495, optionType: 'put', ivPct: 21.3 },
+            { moneyness: 1.01, strike: 505, optionType: 'call', ivPct: 21.7 },
+            { moneyness: 1.03, strike: 515, optionType: 'call', ivPct: 24.2 },
+          ],
+        },
+        {
+          label: '1m', targetDte: 30, expiration: '2026-12-28', dte: 31, smileIvPct: longerSmile,
+          marketPoints: [
+            { moneyness: 0.97, strike: 485, optionType: 'put', ivPct: 25.8 },
+            { moneyness: 1.03, strike: 515, optionType: 'call', ivPct: 26.2 },
+          ],
+        },
       ],
     };
 
@@ -135,8 +149,12 @@ describe('surface page', () => {
     const [plotElement, traces, layout] = plotlyMock.newPlot.mock.calls[0] as any[];
     expect(traces[0].type).toBe('surface');
     expect(traces[0].x).toEqual(grid);
+    expect(traces[0].y).toEqual([8, 31]);
+    expect(traces[0].z).toEqual([smile, longerSmile]);
+    expect(traces[0].x).toHaveLength(61);
     expect(layout.scene.xaxis.range).toEqual([0.85, 1.15]);
     expect(layout.scene.xaxis.tickvals).toContain(1);
+    expect(layout.scene.yaxis.tickvals).toEqual([8, 31]);
     expect(screen.getByRole('img', { name: /Plotly 3D implied volatility surface/ })).toBeTruthy();
     act(() => {
       plotElement.emitPlotly('plotly_hover', { points: [{ y: 31 }] });
@@ -145,11 +163,15 @@ describe('surface page', () => {
     expect((screen.getByRole('combobox', { name: 'Smile tenor' }) as HTMLSelectElement).value).toBe('1');
     expect(screen.getByRole('heading', { level: 2, name: /Smile.*1m.*31 DTE/ })).toBeTruthy();
     expect(document.querySelectorAll('.recharts-line').length).toBe(1);
+    expect(document.querySelectorAll('.recharts-scatter').length).toBe(2);
+    expect(screen.getByText('Fitted OTM smile')).toBeTruthy();
+    expect(screen.getByText('OTM puts')).toBeTruthy();
+    expect(screen.getByText('OTM calls')).toBeTruthy();
     const smileYTicks = Array.from(document.querySelectorAll('.recharts-yAxis .recharts-cartesian-axis-tick-value'))
       .map((tick) => Number.parseFloat(tick.textContent ?? ''));
     expect(smileYTicks.every((tick) => tick > 10 && tick < 50)).toBe(true);
     expect(document.querySelector('.recharts-reference-line')).toBeTruthy();
-    expect(screen.getByText(/OTM smile uses puts below 0\.99/)).toBeTruthy();
+    expect(screen.getByText(/Solid line: shape-preserving fitted IV curve/)).toBeTruthy();
   });
 });
 

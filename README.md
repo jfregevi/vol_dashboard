@@ -42,7 +42,7 @@ Push to GitHub, then Settings > Pages > Source: **GitHub Actions**. Not tested h
 - Premium verdict uses VIX minus realized vol of the last 21 days (known today); the realized premium (VIX minus the following 21 days) is optional on the chart.
 - Overview spot/vol correlations use rolling 20- and 60-day correlations of SPX log returns with VIX percentage changes.
 - Regime = sign of VIX3M − VIX. Stress episodes = deepest inversions found in the data, no event names.
-- Surface shows a single-day Yahoo Finance SPY option-chain snapshot by default, using OTM puts/calls with an ATM blend on a filtered 0.85–1.15 K/S grid. Its Plotly WebGL surface and unified smile have no historical comparison, and no rich/cheap structures are inferred. `surface.json` explicitly reports unavailable data when quotes cannot be fetched or validated.
+- Surface shows a single-day Yahoo Finance SPY option-chain snapshot by default, using OTM puts/calls with a volume/spread-weighted ATM blend that tapers to each OTM side at the band edges. Its 3D surface and fitted smile use a 61-point 0.85–1.15 K/S grid and nine distinct tenor targets; the 2D chart also shows the cleaned OTM strike quotes. There is no historical comparison, and no rich/cheap structures are inferred. `surface.json` explicitly reports unavailable data when quotes cannot be fetched or validated.
 
 ## Tests
 ```bash

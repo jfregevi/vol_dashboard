@@ -22,24 +22,43 @@ export function Surface3D({ surface, onSelectTenor }: {
       ? [{ index, tenor, values }]
       : [];
   }), [surface]);
-  const observed = rows.flatMap((row) => row.values.filter((value): value is number => value != null));
+  const observed = useMemo(
+    () => rows.flatMap((row) => row.values.filter((value): value is number => value != null)),
+    [rows],
+  );
+  const sortedObserved = useMemo(() => [...observed].sort((a, b) => a - b), [observed]);
   const minDte = rows.length ? Math.min(...rows.map((row) => row.tenor.dte!)) : 0;
   const maxDte = rows.length ? Math.max(...rows.map((row) => row.tenor.dte!)) : 1;
   const zMin = observed.length ? Math.floor(Math.min(...observed) / 5) * 5 : 0;
   const zMax = observed.length ? Math.ceil(Math.max(...observed) / 5) * 5 : 5;
+  const colorRange = useMemo<[number, number]>(() => {
+    if (!sortedObserved.length) return [zMin, zMax];
+    const low = sortedObserved[Math.floor((sortedObserved.length - 1) * 0.05)];
+    const high = sortedObserved[Math.ceil((sortedObserved.length - 1) * 0.95)];
+    const lower = Math.floor(low / 5) * 5;
+    const upper = Math.ceil(high / 5) * 5;
+    return lower === upper ? [lower - 5, upper + 5] : [lower, upper];
+  }, [sortedObserved, zMax, zMin]);
   const zRange = useMemo<[number, number]>(
     () => zMin === zMax ? [Math.max(0, zMin - 5), zMax + 5] : [zMin, zMax],
     [zMax, zMin],
   );
+  const yTickRows = useMemo(() => rows.filter((_, index) => [
+    0,
+    Math.round((rows.length - 1) * 0.5),
+    Math.round((rows.length - 1) * 0.75),
+    rows.length - 2,
+    rows.length - 1,
+  ].includes(index)), [rows]);
 
   const data = useMemo<Data[]>(() => [{
     type: 'surface',
     x: surface.moneynessGrid,
     y: rows.map((row) => row.tenor.dte!),
     z: rows.map((row) => row.values),
-    cmin: zRange[0],
-    cmax: zRange[1],
-    colorscale: [[0, '#1d4ed8'], [0.55, '#38bdf8'], [1, '#e45d5d']],
+    cmin: colorRange[0],
+    cmax: colorRange[1],
+    colorscale: [[0, '#1d4ed8'], [0.25, '#38bdf8'], [0.5, '#34d399'], [0.75, '#facc15'], [1, '#e45d5d']],
     contours: {
       z: {
         show: true,
@@ -51,7 +70,7 @@ export function Surface3D({ surface, onSelectTenor }: {
     connectgaps: false,
     hovertemplate: 'Tenor %{y:.0f} DTE<br>K/S %{x:.2f}<br>IV %{z:.1f}%<extra></extra>',
     showscale: false,
-  }], [rows, surface.moneynessGrid, zRange]);
+  }], [colorRange, rows, surface.moneynessGrid]);
   const layout = useMemo<Partial<Layout>>(() => ({
     autosize: true,
     margin: { l: 52, r: 32, t: 16, b: 48 },
@@ -60,7 +79,7 @@ export function Surface3D({ surface, onSelectTenor }: {
     showlegend: false,
     scene: {
       aspectmode: 'manual',
-      aspectratio: { x: 1.6, y: 1.2, z: 0.8 },
+      aspectratio: { x: 1.6, y: 1.45, z: 0.8 },
       camera: { eye: { x: 0, y: -1.9, z: 1.15 } },
       xaxis: {
         title: { text: 'Moneyness (K/S)', standoff: 20 },
@@ -76,8 +95,8 @@ export function Surface3D({ surface, onSelectTenor }: {
       yaxis: {
         title: { text: 'Tenor (DTE)', standoff: 18 },
         range: [minDte, maxDte],
-        tickvals: rows.map((row) => row.tenor.dte!),
-        ticktext: rows.map((row) => `${row.tenor.dte}d`),
+        tickvals: yTickRows.map((row) => row.tenor.dte!),
+        ticktext: yTickRows.map((row) => `${row.tenor.dte}d`),
         showbackground: true,
         backgroundcolor: '#f8fafc',
         gridcolor: '#d9e1eb',
@@ -91,7 +110,7 @@ export function Surface3D({ surface, onSelectTenor }: {
         gridcolor: '#d9e1eb',
       },
     },
-  }), [maxDte, minDte, rows, zRange]);
+  }), [maxDte, minDte, rows, yTickRows, zRange]);
   const config = useMemo<Partial<Config>>(() => ({
     responsive: true,
     displaylogo: false,
