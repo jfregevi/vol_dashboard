@@ -15,6 +15,7 @@
   "dependencies": {
     "@types/katex": "^0.16.8",
     "katex": "^0.19.1",
+    "plotly.js-gl3d-dist-min": "^4.3.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "recharts": "^2.15.0"
@@ -23,6 +24,7 @@
     "@testing-library/react": "^16.0.0",
     "@types/react": "^18.3.0",
     "@types/react-dom": "^18.3.0",
+    "plotly.js-dist-min": "^4.3.1",
     "@vitejs/plugin-react": "^4.3.0",
     "jsdom": "^25.0.0",
     "typescript": "^5.6.0",

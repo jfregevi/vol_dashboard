@@ -51,8 +51,7 @@ export interface SurfaceTenor {
 }
 
 export interface SurfaceSmile extends SurfaceTenor {
-  callIvPct: (number | null)[];
-  putIvPct: (number | null)[];
+  smileIvPct: (number | null)[];
 }
 
 export interface SurfaceSnapshot {

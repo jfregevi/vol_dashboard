@@ -6,6 +6,9 @@ import path from 'node:path';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+const plotlyMock = vi.hoisted(() => ({ newPlot: vi.fn(), purge: vi.fn() }));
+vi.mock('plotly.js-gl3d-dist-min', () => ({ default: plotlyMock }));
+
 // Recharts' ResponsiveContainer needs a layout engine; give it a fixed size under jsdom.
 vi.mock('recharts', async () => {
   const actual = await vi.importActual<any>('recharts');
@@ -21,6 +24,17 @@ let surfaceOverride: any = null;
 beforeEach(() => {
   generatedUtc = null;
   surfaceOverride = null;
+  plotlyMock.newPlot.mockReset();
+  plotlyMock.purge.mockReset();
+  plotlyMock.newPlot.mockImplementation(async (element: any) => {
+    const handlers: Record<string, (event: any) => void> = {};
+    element.on = (name: string, handler: (event: any) => void) => {
+      handlers[name] = handler;
+      return element;
+    };
+    element.emitPlotly = (name: string, event: any) => handlers[name]?.(event);
+    return element;
+  });
   (globalThis as any).fetch = async (url: string) => {
     const name = String(url).split('/').pop()!.split('?')[0];
     if (name === 'surface.json' && surfaceOverride === 'missing') return { ok: false, status: 404, json: async () => ({}) };
@@ -92,41 +106,50 @@ describe('surface page', () => {
     expect(document.body.textContent).toContain('Single-day snapshot only');
   });
 
-  it('renders the stacked surface and smile and syncs tenor selection from the mesh', async () => {
-    const grid = [0.94, 0.96, 0.98, 1, 1.02, 1.04, 1.06];
-    const calls = [28, 25, 22, 20, 19, 20, 22];
-    const puts = [30, 27, 24, 21, 20, 21, 23];
+  it('renders the Plotly surface and unified smile with ordered K/S and synced tenor selection', async () => {
+    const grid = Array.from({ length: 31 }, (_, index) => Number((0.85 + index * 0.01).toFixed(2)));
+    const smile = grid.map((moneyness) => 20 + Math.abs(moneyness - 1) * 100);
+    const longerSmile = smile.map((iv) => iv + 2);
     surfaceOverride = {
       available: true,
       symbol: 'SPY',
       spot: 500,
       snapshotDate: '2026-11-27',
       snapshotTimestamp: '2026-11-27T21:00:00Z',
-      moneynessConvention: 'K/S = strike divided by spot; 1.00 is ATM.',
+      moneynessConvention: 'OTM puts below 0.99; OTM calls above 1.01; both averaged near ATM.',
       moneynessGrid: grid,
       tenors: [
         { label: '1w', targetDte: 7, expiration: '2026-12-05', dte: 8 },
         { label: '1m', targetDte: 30, expiration: '2026-12-28', dte: 31 },
       ],
-      ivPct: [calls, puts],
+      ivPct: [smile, longerSmile],
       smiles: [
-        { label: '1w', targetDte: 7, expiration: '2026-12-05', dte: 8, callIvPct: calls, putIvPct: puts },
-        { label: '1m', targetDte: 30, expiration: '2026-12-28', dte: 31, callIvPct: puts, putIvPct: calls },
+        { label: '1w', targetDte: 7, expiration: '2026-12-05', dte: 8, smileIvPct: smile },
+        { label: '1m', targetDte: 30, expiration: '2026-12-28', dte: 31, smileIvPct: longerSmile },
       ],
     };
 
     await open('#/surface', 'Surface');
 
-    const cell = document.querySelector('.surface-cell[data-tenor-index="1"]')!;
-    expect(cell).toBeTruthy();
-    fireEvent.mouseEnter(cell);
-    expect(document.querySelector('.surface-hover')?.textContent).toContain('K/S');
-    fireEvent.click(cell);
+    await waitFor(() => expect(plotlyMock.newPlot).toHaveBeenCalledOnce());
+    const [plotElement, traces, layout] = plotlyMock.newPlot.mock.calls[0] as any[];
+    expect(traces[0].type).toBe('surface');
+    expect(traces[0].x).toEqual(grid);
+    expect(layout.scene.xaxis.range).toEqual([0.85, 1.15]);
+    expect(layout.scene.xaxis.tickvals).toContain(1);
+    expect(screen.getByRole('img', { name: /Plotly 3D implied volatility surface/ })).toBeTruthy();
+    act(() => {
+      plotElement.emitPlotly('plotly_hover', { points: [{ y: 31 }] });
+      fireEvent.click(plotElement);
+    });
     expect((screen.getByRole('combobox', { name: 'Smile tenor' }) as HTMLSelectElement).value).toBe('1');
     expect(screen.getByRole('heading', { level: 2, name: /Smile.*1m.*31 DTE/ })).toBeTruthy();
-    expect(document.querySelectorAll('.recharts-line').length).toBe(2);
-    expect(screen.getByText('Call IV')).toBeTruthy();
-    expect(screen.getByText('Put IV')).toBeTruthy();
+    expect(document.querySelectorAll('.recharts-line').length).toBe(1);
+    const smileYTicks = Array.from(document.querySelectorAll('.recharts-yAxis .recharts-cartesian-axis-tick-value'))
+      .map((tick) => Number.parseFloat(tick.textContent ?? ''));
+    expect(smileYTicks.every((tick) => tick > 10 && tick < 50)).toBe(true);
+    expect(document.querySelector('.recharts-reference-line')).toBeTruthy();
+    expect(screen.getByText(/OTM smile uses puts below 0\.99/)).toBeTruthy();
   });
 });
 

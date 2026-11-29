@@ -225,9 +225,9 @@ export const HELP: HelpSection[] = [
     body: [
       'Surface uses the current SPY option chain from Yahoo Finance. Expirations are matched to target tenors (1w, 1m, 2m, 3m and 6m); the displayed DTE is the actual calendar-day distance to the chosen expiration.',
       R`$$\text{Moneyness} = K/S$$`,
-      'K/S is strike divided by spot: 1.00 is at the money; below 1.00 are lower strikes (typically out-of-the-money puts), and above 1.00 are higher strikes (typically out-of-the-money calls).',
-      'Quotes need open interest of at least 10 or daily volume of at least 5, a positive bid, a non-crossed market, and a relative bid/ask spread no wider than 50% of the midpoint. Trades older than 5 calendar days are rejected as a stale-quote proxy; Yahoo does not provide a separate bid-update timestamp here. Implied volatility must be between 2% and 300%.',
-      'Remaining observations are mapped to a regular K/S grid. Nearby points may be linearly interpolated; wide gaps and values outside the observed range stay blank. Calls and puts remain separate on the 2D smile.',
+      'The unified smile uses puts for K/S below 0.99, calls above 1.01, and averages valid puts and calls in the 0.99–1.01 ATM band. Quotes on the wrong side of the underlying are excluded.',
+      'Quotes need open interest of at least 10 or daily volume of at least 5, a positive bid, a non-crossed market, and a relative bid/ask spread no wider than 25% of the midpoint. Trades older than 5 calendar days are rejected as a stale-quote proxy; Yahoo does not provide a separate bid-update timestamp here. Implied volatility must be between 5% and 90%.',
+      'The 0.85–1.15 K/S grid uses local median filtering for isolated spikes and linear interpolation between nearby observations. Wide gaps and values outside the observed range stay blank. The 3D surface is rendered with Plotly WebGL; the 2D smile uses a linear curve and a dynamic volatility axis.',
       'This is one captured snapshot, not a history. There are no historical surface percentiles, and the dashboard does not infer rich/cheap trades or option structures from it.',
     ],
   },

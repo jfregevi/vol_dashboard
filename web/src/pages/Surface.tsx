@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { COLORS } from '../config';
 import { fullDate } from '../lib/format';
 import type { SurfaceSnapshot } from '../types';
@@ -15,11 +15,18 @@ export function Surface({ surface }: { surface: SurfaceSnapshot }) {
   const smileRows = selected
     ? surface.moneynessGrid.map((moneyness, index) => ({
       moneyness,
-      callIvPct: selected.smile.callIvPct[index],
-      putIvPct: selected.smile.putIvPct[index],
+      ivPct: selected.smile.smileIvPct[index],
     }))
     : [];
-  const hasSmile = smileRows.some((row) => row.callIvPct != null || row.putIvPct != null);
+  const smileValues = smileRows.flatMap((row) => row.ivPct == null ? [] : [row.ivPct]);
+  const hasSmile = smileValues.length > 0;
+  const minSmileIv = hasSmile ? Math.min(...smileValues) : 0;
+  const maxSmileIv = hasSmile ? Math.max(...smileValues) : 1;
+  const yPadding = Math.max(1, (maxSmileIv - minSmileIv) * 0.12);
+  const yDomain: [number, number] = [
+    Math.max(0, Math.floor(minSmileIv - yPadding)),
+    Math.ceil(maxSmileIv + yPadding),
+  ];
 
   return (
     <>
@@ -32,7 +39,7 @@ export function Surface({ surface }: { surface: SurfaceSnapshot }) {
         )}
       </header>
       <div className="banner surface-note" role="note">
-        Single-day snapshot only: no historical comparison or percentiles yet. Moneyness is K/S (strike ÷ spot): 1.00 = ATM; below 1.00 are lower strikes (typically OTM puts), above 1.00 are higher strikes (typically OTM calls).
+        Single-day snapshot only: no historical comparison or percentiles yet. Moneyness is K/S (strike ÷ spot): puts below 0.99, an average of valid puts and calls from 0.99 to 1.01, and calls above 1.01.
         {surface.snapshotTimestamp && <> Captured {surface.snapshotTimestamp}.</>}
       </div>
 
@@ -49,7 +56,7 @@ export function Surface({ surface }: { surface: SurfaceSnapshot }) {
             <div className="surface-heading">
               <div>
                 <h2>{surface.symbol} implied-volatility surface</h2>
-                <p className="muted small">Interactive SVG mesh · axes show K/S, actual DTE and implied volatility.</p>
+                <p className="muted small">Interactive WebGL surface · axes show K/S, actual DTE and implied volatility.</p>
               </div>
             </div>
             <Surface3D surface={surface} onSelectTenor={setSelectedIndex} />
@@ -83,29 +90,29 @@ export function Surface({ surface }: { surface: SurfaceSnapshot }) {
                     <XAxis
                       dataKey="moneyness"
                       type="number"
-                      domain={['dataMin', 'dataMax']}
+                      domain={[0.85, 1.15]}
+                      ticks={[0.85, 0.9, 0.95, 1, 1.05, 1.1, 1.15]}
                       tickFormatter={(value: number) => Number(value).toFixed(2)}
                       label={{ value: 'Moneyness (K/S)', position: 'insideBottom', offset: -2 }}
                     />
                     <YAxis
+                      domain={yDomain}
                       tickFormatter={(value: number) => `${value}%`}
                       label={{ value: 'Implied volatility', angle: -90, position: 'insideLeft' }}
                     />
                     <Tooltip
-                      formatter={(value: number, name: string) => [`${Number(value).toFixed(1)}%`, name === 'callIvPct' ? 'Call IV' : 'Put IV']}
+                      formatter={(value: number) => [`${Number(value).toFixed(1)}%`, 'OTM IV']}
                       labelFormatter={(value: number) => `K/S ${Number(value).toFixed(2)}`}
                     />
-                    <Legend />
                     <ReferenceLine x={1} stroke={COLORS.grey} strokeDasharray="4 4" />
-                    <Line name="Call IV" dataKey="callIvPct" stroke={COLORS.navy} dot={false} connectNulls={false} isAnimationActive={false} />
-                    <Line name="Put IV" dataKey="putIvPct" stroke={COLORS.red} dot={false} connectNulls={false} isAnimationActive={false} />
+                    <Line name="OTM smile" dataKey="ivPct" stroke={COLORS.navy} dot={false} connectNulls={false} isAnimationActive={false} type="linear" />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
             ) : (
               <p className="surface-plot-empty">No reliable smile quotes are available for this tenor.</p>
             )}
-            <p className="muted small">Calls and puts are shown separately where reliable quotes exist; gaps are left blank rather than extrapolated.</p>
+            <p className="muted small">The OTM smile uses puts below 0.99, calls above 1.01, and averages both sides in the ATM band. Gaps are left blank rather than extrapolated.</p>
           </article>
         </>
       )}

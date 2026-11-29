@@ -12,19 +12,21 @@ LOGGER = logging.getLogger(__name__)
 
 DEFAULT_SYMBOL = "SPY"
 TENOR_TARGETS = (("1w", 7), ("1m", 30), ("2m", 60), ("3m", 90), ("6m", 180))
-MONEYNESS_MIN = 0.70
-MONEYNESS_MAX = 1.30
-MONEYNESS_STEP = 0.02
+MONEYNESS_MIN = 0.85
+MONEYNESS_MAX = 1.15
+MONEYNESS_STEP = 0.01
+ATM_MIN = 0.99
+ATM_MAX = 1.01
 MAX_INTERPOLATION_GAP = 0.06
-MAX_RELATIVE_SPREAD = 0.50
+MAX_RELATIVE_SPREAD = 0.25
 MAX_TRADE_AGE_DAYS = 5
 MIN_OPEN_INTEREST = 10
 MIN_DAILY_VOLUME = 5
-MIN_IV = 0.02
-MAX_IV = 3.00
+MIN_IV = 0.05
+MAX_IV = 0.90
 MONEYNESS_CONVENTION = (
-    "K/S = strike divided by spot; 1.00 is ATM, below 1.00 is lower strikes "
-    "(typically OTM puts), and above 1.00 is higher strikes (typically OTM calls)."
+    "K/S = strike divided by spot; use OTM puts below 0.99, average valid puts "
+    "and calls from 0.99 to 1.01, and use OTM calls above 1.01."
 )
 
 
@@ -58,8 +60,7 @@ def _empty_surface(
         "smiles": [
             {
                 **tenor,
-                "callIvPct": [None] * len(grid),
-                "putIvPct": [None] * len(grid),
+                "smileIvPct": [None] * len(grid),
             }
             for tenor in tenors
         ],
@@ -104,7 +105,28 @@ def select_expirations(expirations, snapshot_date: date) -> list[dict]:
     return selected
 
 
-def _side_observations(frame: pd.DataFrame, spot: float, snapshot_date: date) -> list[tuple[float, float]]:
+def _despike_observations(observations: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    cleaned = list(observations)
+    for index in range(1, len(observations) - 1):
+        previous, current, following = observations[index - 1:index + 2]
+        if current[0] - previous[0] > MAX_INTERPOLATION_GAP:
+            continue
+        if following[0] - current[0] > MAX_INTERPOLATION_GAP:
+            continue
+        local_median = median((previous[1], current[1], following[1]))
+        if abs(current[1] - local_median) > max(5.0, local_median * 0.20):
+            cleaned[index] = (current[0], local_median)
+    return cleaned
+
+
+def _side_observations(
+    frame: pd.DataFrame,
+    spot: float,
+    snapshot_date: date,
+    side: str,
+) -> list[tuple[float, float]]:
+    if side not in {"calls", "puts"}:
+        raise ValueError(f"Unsupported option side: {side}")
     required = {"strike", "bid", "ask", "impliedVolatility", "lastTradeDate", "openInterest", "volume"}
     if frame is None or frame.empty:
         return []
@@ -137,9 +159,14 @@ def _side_observations(frame: pd.DataFrame, spot: float, snapshot_date: date) ->
             continue
 
         moneyness = strike / spot
+        if side == "puts" and moneyness > ATM_MAX:
+            continue
+        if side == "calls" and moneyness < ATM_MIN:
+            continue
         if MONEYNESS_MIN - MAX_INTERPOLATION_GAP <= moneyness <= MONEYNESS_MAX + MAX_INTERPOLATION_GAP:
             by_moneyness.setdefault(moneyness, []).append(iv * 100)
-    return sorted((m, median(values)) for m, values in by_moneyness.items())
+    observations = sorted((m, median(values)) for m, values in by_moneyness.items())
+    return _despike_observations(observations)
 
 
 def _interpolate(grid: list[float], observations: list[tuple[float, float]]) -> list[float | None]:
@@ -181,14 +208,23 @@ def build_surface_snapshot(
     smiles = []
     for tenor in selected:
         chain = chains.get(tenor["expiration"], {}) if tenor["expiration"] else {}
-        calls = _interpolate(grid, _side_observations(chain.get("calls"), spot, snapshot_date))
-        puts = _interpolate(grid, _side_observations(chain.get("puts"), spot, snapshot_date))
-        combined = [
-            sum(values) / len(values) if values else None
-            for values in ([value for value in (call, put) if value is not None] for call, put in zip(calls, puts))
-        ]
-        matrix.append(combined)
-        smiles.append({**tenor, "callIvPct": calls, "putIvPct": puts})
+        calls = _interpolate(
+            grid, _side_observations(chain.get("calls"), spot, snapshot_date, "calls")
+        )
+        puts = _interpolate(
+            grid, _side_observations(chain.get("puts"), spot, snapshot_date, "puts")
+        )
+        smile = []
+        for moneyness, call, put in zip(grid, calls, puts):
+            if moneyness < ATM_MIN:
+                smile.append(put)
+            elif moneyness > ATM_MAX:
+                smile.append(call)
+            else:
+                valid_atm = [value for value in (put, call) if value is not None]
+                smile.append(sum(valid_atm) / len(valid_atm) if valid_atm else None)
+        matrix.append(smile)
+        smiles.append({**tenor, "smileIvPct": smile})
 
     available = any(value is not None for row in matrix for value in row)
     result = {
