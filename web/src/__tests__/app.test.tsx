@@ -71,7 +71,8 @@ describe('overview page', () => {
   it('summarizes the existing market readings and spot/vol correlations', async () => {
     await open('#/', 'Overview');
     expect(document.querySelectorAll('.overview-card').length).toBe(6);
-    expect(document.querySelector('.overview-signals')?.textContent).toMatch(/VIX.*Curve spread.*SKEW.*VVIX.*Premium.*VRP/);
+    expect(document.querySelector('.overview-signals')?.textContent).toMatch(/VIX.*Curve spread.*SKEW.*VVIX.*Premium/);
+    expect(document.querySelector('.overview-signals')?.textContent).not.toContain('VRP');
     expect(document.querySelector('.overview-correlation')?.textContent).toMatch(/20d.*60d/);
     expect(document.querySelector('.overview-correlation')?.textContent).toContain('VIX daily percentage changes');
     expect(document.querySelector('a[href="#/indicators"]')).toBeTruthy();
@@ -165,12 +166,13 @@ describe('context page', () => {
 describe('help page', () => {
   it('renders every section with formulas and fills the thresholds', async () => {
     await open('#/help/skew', 'Help');
-    expect(document.querySelectorAll('.learn-section').length).toBe(13);
+    expect(document.querySelectorAll('.learn-section').length).toBe(14);
     expect(document.querySelectorAll('.katex').length).toBeGreaterThan(25);
     expect(document.querySelectorAll('.tex-block').length).toBeGreaterThan(12);
     expect(document.querySelectorAll('.katex-error').length).toBe(0);      // every formula parses
     expect((document.getElementById('help-skew')!.scrollIntoView as any).mock.calls.length).toBeGreaterThan(0);
     expect(document.body.textContent).toMatch(/Below the 20th = low/);
+    expect(document.body.textContent).toContain('Spot/vol correlation');
     noBrokenText();
   });
 });

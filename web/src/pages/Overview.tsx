@@ -10,7 +10,6 @@ const SIGNALS: { key: MetricKey; label: string; href: string }[] = [
   { key: 'SKEW', label: 'SKEW', href: '/context/SKEW' },
   { key: 'VVIX', label: 'VVIX', href: '/context/VVIX' },
   { key: 'IV_RV_gap', label: 'Premium', href: '/context/IV_RV_gap' },
-  { key: 'VRP', label: 'VRP', href: '/context/VRP' },
 ];
 
 function percentile(snap: DashboardData['snapshot']['metrics'][MetricKey], win: WindowKey) {
@@ -24,7 +23,6 @@ export function Overview({ data, win }: { data: DashboardData; win: WindowKey })
   const skew = snapshot.metrics.SKEW;
   const vvix = snapshot.metrics.VVIX;
   const premium = snapshot.metrics.IV_RV_gap;
-  const vrp = snapshot.metrics.VRP;
   const vixBand = bandOf(percentile(vix, win), meta.thresholds);
   const spreadBand = bandOf(percentile(spread, win), meta.thresholds);
   const skewBand = bandOf(percentile(skew, win), meta.thresholds);
@@ -82,38 +80,30 @@ export function Overview({ data, win }: { data: DashboardData; win: WindowKey })
           <a href="#/premium">Premium analysis →</a>
         </article>
 
-        <article className="card overview-card">
-          <span className="overview-label">VRP · VIX − following 21d realized vol</span>
-          <strong className="overview-value">{signed(vrp.level, 1)} pts</strong>
-          <p>{percentile(vrp, win) == null ? 'Historical percentile unavailable' : `${ordinal(percentile(vrp, win)!)} percentile · ${WINDOW_LABEL[win]}`}</p>
-          {vrpBand && <Chip tone={vrpBand}>{bandWord('VRP', vrpBand)}</Chip>}
-          <span className="overview-secondary">Observed {fullDate(vrp.asOf)} · realized premium is lagged</span>
-          <a href="#/context/VRP">Context →</a>
+        <article className="card overview-card overview-correlation">
+          <span className="overview-label">Recent spot / vol correlation</span>
+          <div className="overview-corr-values">
+            <span><b>20d</b> {fmt(snapshot.correlations.spotVol20d.value, 2)}</span>
+            <span><b>60d</b> {fmt(snapshot.correlations.spotVol60d.value, 2)}</span>
+          </div>
+          <p>SPX daily log returns vs VIX daily percentage changes.</p>
+          <span className="overview-secondary">As of {snapshot.correlations.spotVol20d.asOf ? fullDate(snapshot.correlations.spotVol20d.asOf) : '–'} (20d) and {snapshot.correlations.spotVol60d.asOf ? fullDate(snapshot.correlations.spotVol60d.asOf) : '–'} (60d).</span>
+          <a href="#/help/spot-vol-correlation">How to read this →</a>
         </article>
       </section>
 
-      <section className="card overview-bottom">
-        <div>
-          <h2>Signal summary</h2>
-          <div className="overview-signals">
-            {SIGNALS.map(({ key, label, href }) => {
-              const signal = bandOf(percentile(snapshot.metrics[key], win), meta.thresholds);
-              return (
-                <a className="overview-signal" href={`#${href}`} key={key}>
-                  <span>{label}</span>
-                  {signal ? <Chip tone={signal}>{bandWord(key, signal)}</Chip> : <span className="muted">–</span>}
-                </a>
-              );
-            })}
-          </div>
-        </div>
-        <div className="overview-correlation">
-          <h2>Recent spot / vol correlation</h2>
-          <p className="overview-corr-values">
-            <span><b>20d</b> {fmt(snapshot.correlations.spotVol20d.value, 2)}</span>
-            <span><b>60d</b> {fmt(snapshot.correlations.spotVol60d.value, 2)}</span>
-          </p>
-          <p className="muted small">Rolling correlation of SPX daily log returns with VIX daily percentage changes. Latest observations: {snapshot.correlations.spotVol20d.asOf ? fullDate(snapshot.correlations.spotVol20d.asOf) : '–'} (20d), {snapshot.correlations.spotVol60d.asOf ? fullDate(snapshot.correlations.spotVol60d.asOf) : '–'} (60d).</p>
+      <section className="card overview-bottom" aria-label="Signal summary">
+        <h2>Signal summary</h2>
+        <div className="overview-signals">
+          {SIGNALS.map(({ key, label, href }) => {
+            const signal = bandOf(percentile(snapshot.metrics[key], win), meta.thresholds);
+            return (
+              <a className="overview-signal" href={`#${href}`} key={key}>
+                <span>{label}</span>
+                {signal ? <Chip tone={signal}>{bandWord(key, signal)}</Chip> : <span className="muted">–</span>}
+              </a>
+            );
+          })}
         </div>
       </section>
       <PageNav index={0} />

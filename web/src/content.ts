@@ -6,7 +6,7 @@ const R = String.raw;
 
 export type HelpId =
   | 'how-to-read' | 'units' | 'implied' | 'vix' | 'realized' | 'term-structure' | 'premium'
-  | 'percentile' | 'skew' | 'vvix' | 'examples' | 'conventions' | 'limits';
+  | 'percentile' | 'spot-vol-correlation' | 'skew' | 'vvix' | 'examples' | 'conventions' | 'limits';
 /** Ids that have a "?" popover (all of them are also Help sections). */
 export type InfoId = 'vix' | 'term-structure' | 'skew' | 'vvix' | 'premium' | 'percentile' | 'conventions' | 'units';
 
@@ -122,6 +122,7 @@ export const HELP: HelpSection[] = [
       '- **Regime**: where the market prices uncertainty across maturities (contango or backwardation).',
       '- **Premium**: whether protection is expensive relative to what the index actually did.',
       '- **Context**: every metric ranked against its own history (percentiles and z-scores).',
+      '- **Spot/vol correlation** on Overview: how SPX returns and VIX changes have moved together over recent windows.',
       'Readings are descriptive. Nothing here forecasts volatility or prices a product. Examples of use are illustrative.',
     ],
   },
@@ -205,6 +206,17 @@ export const HELP: HelpSection[] = [
       R`The **percentile** $P$ is the share of days in the window on which the metric was at or below today's value; it assumes no distribution, which is why desks favour it. The **z-score** $Z$ is the distance from the window mean $\mu$ in standard deviations $\sigma$; it is sensitive to crisis spikes because volatility is not normally distributed.`,
       R`Under a normal distribution, $Z=-1$ would match about the 16th percentile; a lower percentile means a right-skewed distribution. The same level can look calm over 1 year and ordinary over 5 years, hence the two windows.`,
       'A low percentile means low relative to history, not cheap in a tradable sense.',
+    ],
+  },
+  {
+    id: 'spot-vol-correlation', title: 'Spot/vol correlation',
+    body: [
+      'The Overview reports the rolling Pearson correlation between daily S&P 500 log returns and daily VIX percentage changes, using the last 20 or 60 valid paired observations:',
+      R`$$r_t^{SPX} = \ln\left(\dfrac{SPX_t}{SPX_{t-1}}\right), \qquad g_t^{VIX} = \dfrac{VIX_t}{VIX_{t-1}} - 1$$`,
+      R`$$\rho_{W,t} = \operatorname{Corr}\left(r_{t-W+1:t}^{SPX},\,g_{t-W+1:t}^{VIX}\right), \qquad W \in \{20,60\}$$`,
+      'A value near −1 means the two series have tended to move in opposite directions; near +1 means they have tended to move in the same direction. Near 0 means little linear co-movement over that window. The magnitude describes the strength of the linear relationship, not its cause.',
+      'This is descriptive, not a forecast or a causal measure. It is separate from the premium shown elsewhere: that premium is VIX minus realized volatility over the preceding 21 days.',
+      'Only dates with both daily returns are used. A value is unavailable until the selected window has enough valid paired observations.',
     ],
   },
   {
