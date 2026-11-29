@@ -49,10 +49,9 @@ export function Surface({ surface }: { surface: SurfaceSnapshot }) {
           </p>
         )}
       </header>
-      <div className="banner surface-note" role="note">
-        Single-day snapshot only: no historical comparison or percentiles yet. Moneyness is K/S (strike ÷ spot): OTM puts below 0.99, a volume/spread-weighted blend of valid puts and calls from 0.99 to 1.01 that tapers to the OTM side at each edge, and OTM calls above 1.01.
-        {surface.snapshotTimestamp && <> Captured {surface.snapshotTimestamp}.</>}
-      </div>
+      <p className="muted small surface-note" role="note">
+        Single-day snapshot · Moneyness K/S (OTM puts &lt; 1.00, OTM calls &gt; 1.00) · No historical percentiles yet.
+      </p>
 
       {!surface.available ? (
         <article className="card surface-empty" role="status">
@@ -67,7 +66,7 @@ export function Surface({ surface }: { surface: SurfaceSnapshot }) {
             <div className="surface-heading">
               <div>
                 <h2>{surface.symbol} implied-volatility surface</h2>
-                <p className="muted small">Interactive WebGL surface · 61 K/S points · actual DTE and implied volatility.</p>
+                <p className="muted small">Interactive WebGL surface · 51 displayed K/S points · actual DTE and implied volatility.</p>
               </div>
             </div>
             <Surface3D surface={surface} onSelectTenor={setSelectedIndex} />

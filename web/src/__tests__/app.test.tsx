@@ -103,13 +103,18 @@ describe('surface page', () => {
     surfaceOverride = 'missing';
     await open('#/surface', 'Surface');
     expect(screen.getByRole('heading', { name: 'Surface data unavailable' })).toBeTruthy();
-    expect(document.body.textContent).toContain('Single-day snapshot only');
+    expect(screen.getByRole('note').textContent).toContain('Single-day snapshot');
   });
 
   it('renders the Plotly surface and unified smile with ordered K/S and synced tenor selection', async () => {
     const grid = Array.from({ length: 61 }, (_, index) => Number((0.85 + index * 0.005).toFixed(3)));
     const smile = grid.map((moneyness) => 20 + Math.abs(moneyness - 1) * 100);
     const longerSmile = smile.map((iv) => iv + 2);
+    const surfaceRows = [smile, longerSmile].map((row) => row.map((iv, index) => index > 40 ? null : iv));
+    const expectedSurfaceRows = surfaceRows.map((row) => [
+      ...row.slice(0, 41),
+      ...Array(10).fill(row[40]),
+    ]);
     surfaceOverride = {
       available: true,
       symbol: 'SPY',
@@ -122,7 +127,7 @@ describe('surface page', () => {
         { label: '1w', targetDte: 7, expiration: '2026-12-05', dte: 8 },
         { label: '1m', targetDte: 30, expiration: '2026-12-28', dte: 31 },
       ],
-      ivPct: [smile, longerSmile],
+      ivPct: surfaceRows,
       smiles: [
         {
           label: '1w', targetDte: 7, expiration: '2026-12-05', dte: 8, smileIvPct: smile,
@@ -147,13 +152,21 @@ describe('surface page', () => {
 
     await waitFor(() => expect(plotlyMock.newPlot).toHaveBeenCalledOnce());
     const [plotElement, traces, layout] = plotlyMock.newPlot.mock.calls[0] as any[];
+    expect(screen.getByRole('note').textContent?.trim()).toBe(
+      'Single-day snapshot · Moneyness K/S (OTM puts < 1.00, OTM calls > 1.00) · No historical percentiles yet.',
+    );
     expect(traces[0].type).toBe('surface');
-    expect(traces[0].x).toEqual(grid);
+    expect(traces[0].x).toEqual(grid.filter((moneyness) => moneyness >= 0.85 && moneyness <= 1.10));
     expect(traces[0].y).toEqual([8, 31]);
-    expect(traces[0].z).toEqual([smile, longerSmile]);
-    expect(traces[0].x).toHaveLength(61);
-    expect(layout.scene.xaxis.range).toEqual([0.85, 1.15]);
+    expect(traces[0].z).toEqual(expectedSurfaceRows);
+    expect(traces[0].x).toHaveLength(51);
+    expect(layout.scene.xaxis.range).toEqual([0.85, 1.10]);
     expect(layout.scene.xaxis.tickvals).toContain(1);
+    expect(traces[0].contours).toEqual({
+      x: { show: false },
+      y: { show: false },
+      z: { show: false },
+    });
     expect(layout.scene.yaxis.tickvals).toEqual([8, 31]);
     expect(screen.getByRole('img', { name: /Plotly 3D implied volatility surface/ })).toBeTruthy();
     act(() => {

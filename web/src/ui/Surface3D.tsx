@@ -8,6 +8,9 @@ interface SurfaceRow {
   values: (number | null)[];
 }
 
+const MIN_MONEYNESS = 0.85;
+const MAX_MONEYNESS = 1.10;
+
 export function Surface3D({ surface, onSelectTenor }: {
   surface: SurfaceSnapshot;
   onSelectTenor: (index: number) => void;
@@ -16,15 +19,33 @@ export function Surface3D({ surface, onSelectTenor }: {
   const hoveredTenorIndex = useRef<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const rows = useMemo(() => surface.tenors.flatMap((tenor, index): SurfaceRow[] => {
-    const values = surface.ivPct[index] ?? [];
+  const surfaceColumns = useMemo(
+    () => surface.moneynessGrid.flatMap((moneyness, index) => (
+      moneyness >= MIN_MONEYNESS && moneyness <= MAX_MONEYNESS ? [{ moneyness, index }] : []
+    )),
+    [surface.moneynessGrid],
+  );
+  const rows = useMemo(() => surface.tenors.flatMap((tenor, tenorIndex): SurfaceRow[] => {
+    const values = surfaceColumns.map(({ index }) => surface.ivPct[tenorIndex]?.[index] ?? null);
+    let lastObservedIndex = -1;
+    values.forEach((value, index) => {
+      if (value != null) lastObservedIndex = index;
+    });
+    if (lastObservedIndex >= 0) {
+      const edgeValue = values[lastObservedIndex];
+      for (let index = lastObservedIndex + 1; index < values.length; index += 1) {
+        values[index] = edgeValue;
+      }
+    }
     return tenor.dte != null && values.some((value) => value != null)
-      ? [{ index, tenor, values }]
+      ? [{ index: tenorIndex, tenor, values }]
       : [];
-  }), [surface]);
+  }), [surface, surfaceColumns]);
   const observed = useMemo(
-    () => rows.flatMap((row) => row.values.filter((value): value is number => value != null)),
-    [rows],
+    () => rows.flatMap((row) => surfaceColumns
+      .map(({ index }) => surface.ivPct[row.index]?.[index] ?? null)
+      .filter((value): value is number => value != null)),
+    [rows, surface, surfaceColumns],
   );
   const sortedObserved = useMemo(() => [...observed].sort((a, b) => a - b), [observed]);
   const minDte = rows.length ? Math.min(...rows.map((row) => row.tenor.dte!)) : 0;
@@ -53,24 +74,21 @@ export function Surface3D({ surface, onSelectTenor }: {
 
   const data = useMemo<Data[]>(() => [{
     type: 'surface',
-    x: surface.moneynessGrid,
+    x: surfaceColumns.map(({ moneyness }) => moneyness),
     y: rows.map((row) => row.tenor.dte!),
     z: rows.map((row) => row.values),
     cmin: colorRange[0],
     cmax: colorRange[1],
     colorscale: [[0, '#1d4ed8'], [0.25, '#38bdf8'], [0.5, '#34d399'], [0.75, '#facc15'], [1, '#e45d5d']],
     contours: {
-      z: {
-        show: true,
-        usecolormap: true,
-        highlightcolor: '#334155',
-        project: { z: true },
-      },
+      x: { show: false },
+      y: { show: false },
+      z: { show: false },
     },
     connectgaps: false,
     hovertemplate: 'Tenor %{y:.0f} DTE<br>K/S %{x:.2f}<br>IV %{z:.1f}%<extra></extra>',
     showscale: false,
-  }], [colorRange, rows, surface.moneynessGrid]);
+  }], [colorRange, rows, surfaceColumns]);
   const layout = useMemo<Partial<Layout>>(() => ({
     autosize: true,
     margin: { l: 52, r: 32, t: 16, b: 48 },
@@ -80,12 +98,12 @@ export function Surface3D({ surface, onSelectTenor }: {
     scene: {
       aspectmode: 'manual',
       aspectratio: { x: 1.6, y: 1.45, z: 0.8 },
-      camera: { eye: { x: 0, y: -1.9, z: 1.15 } },
+      camera: { eye: { x: 0, y: -2.0, z: 1.1 } },
       xaxis: {
         title: { text: 'Moneyness (K/S)', standoff: 20 },
-        range: [0.85, 1.15],
+        range: [MIN_MONEYNESS, MAX_MONEYNESS],
         autorange: false,
-        tickvals: [0.85, 0.9, 0.95, 1, 1.05, 1.1, 1.15],
+        tickvals: [0.85, 0.9, 0.95, 1, 1.05, 1.1],
         tickformat: '.2f',
         showbackground: true,
         backgroundcolor: '#f8fafc',
