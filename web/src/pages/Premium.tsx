@@ -139,7 +139,7 @@ export function Premium({ data, win }: { data: DashboardData; win: WindowKey }) 
         </div>
       </article>
 
-      <PageNav index={2} />
+      <PageNav index={3} />
     </>
   );
 }

@@ -138,6 +138,16 @@ def build_dataset(raw: pd.DataFrame) -> pd.DataFrame:
     # shift(-21) pulls the value from 21 trading days later, so the last 21 days are NaN.
     ts["RV_21d_fwd"] = rv_21.shift(-21)
 
+    # Recent spot/vol relationship: SPX log returns against daily VIX percentage changes.
+    spx_returns = np.log(ts["SPX"] / ts["SPX"].shift(1))
+    vix_changes = ts["VIX"].pct_change(fill_method=None)
+    paired_returns = pd.concat(
+        [spx_returns.rename("SPX"), vix_changes.rename("VIX")], axis=1
+    ).dropna()
+    for window in (20, 60):
+        correlation = paired_returns["SPX"].rolling(window, min_periods=window).corr(paired_returns["VIX"])
+        ts[f"spot_vol_corr_{window}d"] = correlation.reindex(ts.index)
+
     # From here on, only keep days where the VIX exists (1990 onwards).
     ts = ts.dropna(subset=["VIX"])
 

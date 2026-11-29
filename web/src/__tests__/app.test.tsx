@@ -38,26 +38,26 @@ const open = async (hash: string, heading: string) => {
 const noBrokenText = () => expect(document.body.textContent ?? '').not.toMatch(/NaN|undefined|null|\{low\}|\{high\}|\$\$/);
 
 describe('header and navigation', () => {
-  it('title band, five tabs, date, window toggle', async () => {
-    await open('#/', 'Key indicators');
+  it('title band, analysis tabs, date, window toggle', async () => {
+    await open('#/', 'Overview');
     expect(document.querySelector('.brand')?.textContent).toBe('Volatility Dashboard');
     const tabs = Array.from(document.querySelectorAll('.tab')).map((t) => t.textContent);
-    expect(tabs).toEqual(['1Key indicators', '2Regime', '3Premium', '4Context', '?Help']);
+    expect(tabs).toEqual(['1Overview', '2Key indicators', '3Regime', '4Premium', '5Context', '?Help']);
     expect(document.querySelector('.asof')?.textContent).toMatch(/Data as of \d+ \w+ \d{4}/);
-    expect(document.querySelector('.tab.on')?.textContent).toContain('Key indicators');
+    expect(document.querySelector('.tab.on')?.textContent).toContain('Overview');
   });
 
   it('next / previous links move through the pages in order', async () => {
-    await open('#/', 'Key indicators');
+    await open('#/indicators', 'Key indicators');
     fireEvent.click(document.querySelector('.pn-next')!);
     await waitFor(() => expect(window.location.hash).toBe('#/regime'));
     await screen.findByRole('heading', { level: 1, name: 'Regime' });
-    expect(document.querySelector('.pn-prev')?.getAttribute('href')).toBe('#/');
+    expect(document.querySelector('.pn-prev')?.getAttribute('href')).toBe('#/indicators');
     expect(document.querySelector('.pn-next')?.getAttribute('href')).toBe('#/premium');
   });
 
   it('every analysis page opens with a "why" box linking to Help', async () => {
-    for (const [hash, h1, why] of [['#/', 'Key indicators', 'Why these four indicators?'], ['#/regime', 'Regime', 'Why know the regime?'],
+    for (const [hash, h1, why] of [['#/indicators', 'Key indicators', 'Why these four indicators?'], ['#/regime', 'Regime', 'Why know the regime?'],
       ['#/premium', 'Premium', 'Why compare implied and realized volatility?'], ['#/context', 'Context', 'Why rank every metric against its history?']]) {
       cleanup();
       await open(hash, h1);
@@ -67,9 +67,21 @@ describe('header and navigation', () => {
   });
 });
 
+describe('overview page', () => {
+  it('summarizes the existing market readings and spot/vol correlations', async () => {
+    await open('#/', 'Overview');
+    expect(document.querySelectorAll('.overview-card').length).toBe(6);
+    expect(document.querySelector('.overview-signals')?.textContent).toMatch(/VIX.*Curve spread.*SKEW.*VVIX.*Premium.*VRP/);
+    expect(document.querySelector('.overview-correlation')?.textContent).toMatch(/20d.*60d/);
+    expect(document.querySelector('.overview-correlation')?.textContent).toContain('VIX daily percentage changes');
+    expect(document.querySelector('a[href="#/indicators"]')).toBeTruthy();
+    noBrokenText();
+  });
+});
+
 describe('key indicators page', () => {
   it('one wide card per indicator: info, neutral verdict, chart, where to read more', async () => {
-    await open('#/', 'Key indicators');
+    await open('#/indicators', 'Key indicators');
     const rows = document.querySelectorAll('.krow');
     expect(rows.length).toBe(4);
     rows.forEach((r) => {
@@ -83,7 +95,7 @@ describe('key indicators page', () => {
   });
 
   it('history range and reference window controls work', async () => {
-    await open('#/', 'Key indicators');
+    await open('#/indicators', 'Key indicators');
     const oneMonth = screen.getByRole('button', { name: '1M' });
     fireEvent.click(oneMonth);
     expect(oneMonth.getAttribute('aria-pressed')).toBe('true');
@@ -165,7 +177,7 @@ describe('help page', () => {
 
 describe('"?" popovers', () => {
   it('open on click, link to Help, close on Escape', async () => {
-    await open('#/', 'Key indicators');
+    await open('#/indicators', 'Key indicators');
     const btn = document.querySelector('.krow .info-btn') as HTMLElement;
     fireEvent.click(btn);
     const pop = document.querySelector('.popover.open')!;
@@ -178,7 +190,7 @@ describe('"?" popovers', () => {
 describe('automatic refresh', () => {
   it('reloads the data when meta.json reports a new generation time', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    await open('#/', 'Key indicators');
+    await open('#/indicators', 'Key indicators');
     const before = document.querySelector('.datebar')?.textContent ?? '';
     generatedUtc = '2099-01-01 00:00 UTC';
     await act(async () => { vi.advanceTimersByTime(5 * 60 * 1000 + 10); });

@@ -40,6 +40,7 @@ export interface PremiumStats {
 export interface Snapshot {
   metrics: Record<MetricKey, MetricSnap>;
   premium: Record<'IV_RV_gap' | 'VRP', PremiumStats>;
+  correlations: Record<'spotVol20d' | 'spotVol60d', { asOf: string | null; value: number | null }>;
 }
 
 /** A past stress episode: date, VIX3M - VIX, and the curve points [VIX9D, VIX, VIX3M, VIX6M]. */

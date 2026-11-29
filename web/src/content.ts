@@ -116,7 +116,8 @@ export const HELP: HelpSection[] = [
   {
     id: 'how-to-read', title: 'How to read this dashboard',
     body: [
-      'The dashboard has four pages, meant to be read in order, and this Help page.',
+      'The dashboard has five pages, meant to be read in order, and this Help page.',
+      '- **Overview**: a one-screen summary of the latest levels, historical readings and spot/vol correlation.',
       '- **Key indicators**: four readings of the S&P 500 options market, each placed in its own history.',
       '- **Regime**: where the market prices uncertainty across maturities (contango or backwardation).',
       '- **Premium**: whether protection is expensive relative to what the index actually did.',
@@ -251,7 +252,7 @@ export const HELP: HelpSection[] = [
     id: 'limits', title: 'Data and limits',
     body: [
       '- Source: Cboe public historical index files. History differs by series: VIX and SKEW from 1990, VVIX from 2006, VIX6M from 2008, VIX3M from 2009, VIX9D from 2011. Spreads exist only where both legs exist.',
-      '- Index-level data only: there is no strike-by-strike smile for equity indices here, so SKEW is an aggregate measure.',
+      '- Index-level data only: there is no historical option chain, strike/delta surface or smile by maturity (1w, 1m, 3m, 6m) here. No rich/cheap option structures are inferred; SKEW is an aggregate measure.',
       '- Overlapping windows: consecutive observations of the realized premium share 20 of their 21 days, so statistics such as the share of positive days rest on fewer independent observations than they appear to.',
       '- Educational tool, not investment advice.',
     ],

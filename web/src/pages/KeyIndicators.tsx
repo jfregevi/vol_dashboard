@@ -39,7 +39,7 @@ export function KeyIndicators({ data, win }: { data: DashboardData; win: WindowK
       <div className="rows">
         {CARDS.map((c) => <Row key={c.key} def={c} data={data} win={win} range={range} />)}
       </div>
-      <PageNav index={0} />
+      <PageNav index={1} />
     </>
   );
 }

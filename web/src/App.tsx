@@ -8,6 +8,7 @@ import type { DashboardData, WindowKey } from './types';
 import { Context } from './pages/Context';
 import { Help } from './pages/Help';
 import { KeyIndicators } from './pages/KeyIndicators';
+import { Overview } from './pages/Overview';
 import { Premium } from './pages/Premium';
 import { Regime } from './pages/Regime';
 import { Segmented } from './ui/Segmented';
@@ -24,8 +25,8 @@ function useRoute(): Route {
   return route;
 }
 
-/** Position of a route in the four-page sequence (-1 for Help). */
-const PAGE_INDEX: Record<Route['page'], number> = { indicators: 0, regime: 1, premium: 2, context: 3, help: -1 };
+/** Position of a route in the analysis sequence (-1 for Help). */
+const PAGE_INDEX: Record<Route['page'], number> = { overview: 0, indicators: 1, regime: 2, premium: 3, context: 4, help: -1 };
 
 export default function App() {
   const [data, setData] = useState<DashboardData | null>(null);
@@ -99,6 +100,7 @@ export default function App() {
 
       <main className="container">
         {meta.warnings.map((w) => <div className="banner" key={w}>{w}</div>)}
+        {route.page === 'overview' && <Overview data={data} win={win} />}
         {route.page === 'indicators' && <KeyIndicators data={data} win={win} />}
         {route.page === 'regime' && <Regime data={data} win={win} />}
         {route.page === 'premium' && <Premium data={data} win={win} />}

@@ -76,7 +76,7 @@ export function Context({ data, win, focus }: { data: DashboardData; win: Window
         </div>
         <p className="muted small">The bar shows the percentile; the shaded zone is the usual range ({low}th to {high}th). Reading uses the {WINDOW_LABEL[win]} window (switch it in the top bar).</p>
       </article>
-      <PageNav index={3} last={{ to: '/help', label: 'Help', hint: 'Definitions and formulas for every indicator' }} />
+      <PageNav index={4} last={{ to: '/help', label: 'Help', hint: 'Definitions and formulas for every indicator' }} />
     </>
   );
 }

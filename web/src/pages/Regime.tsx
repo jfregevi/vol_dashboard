@@ -103,7 +103,7 @@ export function Regime({ data, win }: { data: DashboardData; win: WindowKey }) {
         </article>
       </div>
 
-      <PageNav index={1} />
+      <PageNav index={2} />
     </>
   );
 }

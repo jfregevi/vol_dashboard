@@ -3,11 +3,11 @@
 React app (Vite + TypeScript + Recharts + KaTeX) reading JSON produced by a small Python engine.
 Data: Cboe public historical index files (VIX9D, VIX, VIX3M, VIX6M, SKEW, VVIX, SPX). No account needed.
 
-Pages: **1 Key indicators · 2 Regime · 3 Premium · 4 Context · Help** (hash routes `#/`, `#/regime`, `#/premium`, `#/context[/METRIC]`, `#/help[/section]`).
+Pages: **1 Overview · 2 Key indicators · 3 Regime · 4 Premium · 5 Context · Help** (hash routes `#/`, `#/indicators`, `#/regime`, `#/premium`, `#/context[/METRIC]`, `#/help[/section]`).
 
 ```
 engine/    Python: download, indicators, percentiles -> JSON
-  pipeline.py        downloads Cboe CSVs, computes spreads, realized vol, premium, percentiles, bands
+  pipeline.py        downloads Cboe CSVs, computes spreads, realized vol, premium, spot/vol correlation, percentiles, bands
   export_json.py     writes web/public/data/{meta,series,snapshot,episodes}.json
   watch.py           re-runs the export every VOL_REFRESH_MINUTES
 web/       React app (reads the JSON, no backend)
@@ -39,10 +39,13 @@ Push to GitHub, then Settings > Pages > Source: **GitHub Actions**. Not tested h
 - Verdict = percentile over the reference window (1Y default): below the 20th = low, above the 80th = high.
   Change `VERDICT_LOW_PCT` / `VERDICT_HIGH_PCT` in `engine/pipeline.py`; the app reads them from `meta.json`.
 - Premium verdict uses VIX minus realized vol of the last 21 days (known today); the realized premium (VIX minus the following 21 days) is optional on the chart.
+- Overview spot/vol correlations use rolling 20- and 60-day correlations of SPX log returns with VIX percentage changes.
 - Regime = sign of VIX3M − VIX. Stress episodes = deepest inversions found in the data, no event names.
+- No historical option chain is available: the dashboard does not invent a maturity × strike/delta surface, smiles or rich/cheap structures. Those require chain history.
 
 ## Tests
 ```bash
+python -m unittest engine.test_pipeline
 python engine/export_json.py --out /tmp/data
 cd web && VOL_TEST_DATA=/tmp/data npm test      # renders every page and exercises the interactions (jsdom)
 ```

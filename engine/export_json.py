@@ -26,6 +26,7 @@ BAND_METRICS = ["VIX", "spread_3m_1m", "SKEW", "VVIX", "IV_RV_gap"]
 BASE_COLS = [
     "VIX9D", "VIX", "VIX3M", "VIX6M", "SKEW", "VVIX",
     "RV_21d_past", "spread_3m_1m", "IV_RV_gap", "VRP",
+    "spot_vol_corr_20d", "spot_vol_corr_60d",
 ]
 
 
@@ -66,6 +67,14 @@ def build_payloads(data: dict) -> dict:
             "worst": {"date": s.idxmin().strftime("%Y-%m-%d"), "value": _num(s.min())},
         }
 
+    correlations = {}
+    for window in (20, 60):
+        series_corr = ts[f"spot_vol_corr_{window}d"].dropna()
+        correlations[f"spotVol{window}d"] = {
+            "asOf": series_corr.index[-1].strftime("%Y-%m-%d") if len(series_corr) else None,
+            "value": _num(series_corr.iloc[-1]) if len(series_corr) else None,
+        }
+
     meta = {
         "generatedUtc": data["meta"]["fetched_utc"],
         "lastDate": data["meta"]["last_date"].strftime("%Y-%m-%d"),
@@ -77,7 +86,7 @@ def build_payloads(data: dict) -> dict:
     return {
         "meta.json": meta,
         "series.json": series,
-        "snapshot.json": {"metrics": metrics, "premium": premium},
+        "snapshot.json": {"metrics": metrics, "premium": premium, "correlations": correlations},
         "episodes.json": P.find_stress_episodes(ts),
     }
 
