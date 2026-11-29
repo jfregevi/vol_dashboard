@@ -43,6 +43,32 @@ export interface Snapshot {
   correlations: Record<'spotVol20d' | 'spotVol60d', { asOf: string | null; value: number | null }>;
 }
 
+export interface SurfaceTenor {
+  label: string;
+  targetDte: number;
+  expiration: string | null;
+  dte: number | null;
+}
+
+export interface SurfaceSmile extends SurfaceTenor {
+  callIvPct: (number | null)[];
+  putIvPct: (number | null)[];
+}
+
+export interface SurfaceSnapshot {
+  available: boolean;
+  symbol: string;
+  spot: number | null;
+  snapshotDate: string | null;
+  snapshotTimestamp: string | null;
+  moneynessConvention: string;
+  moneynessGrid: number[];
+  tenors: SurfaceTenor[];
+  ivPct: (number | null)[][];
+  smiles: SurfaceSmile[];
+  message?: string;
+}
+
 /** A past stress episode: date, VIX3M - VIX, and the curve points [VIX9D, VIX, VIX3M, VIX6M]. */
 export interface Episode {
   date: string;
@@ -55,4 +81,5 @@ export interface DashboardData {
   series: Series;
   snapshot: Snapshot;
   episodes: Episode[];
+  surface: SurfaceSnapshot;
 }

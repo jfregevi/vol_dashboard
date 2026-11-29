@@ -9,6 +9,7 @@ Files written:
     series.json     daily history, columnar: {"dates": [...], "cols": {"VIX": [...], ...}}
     snapshot.json   latest value of each metric with percentiles / z-scores, premium statistics
     episodes.json   deepest term-structure inversions (for the optional comparison)
+    surface.json    current single-day SPY option-chain snapshot (unavailable is explicit)
 """
 import argparse
 import json
@@ -17,6 +18,7 @@ from pathlib import Path
 import pandas as pd
 
 import pipeline as P
+from fetch_surface import fetch_surface
 
 DEFAULT_OUT = Path(__file__).resolve().parent.parent / "web" / "public" / "data"
 
@@ -88,6 +90,7 @@ def build_payloads(data: dict) -> dict:
         "series.json": series,
         "snapshot.json": {"metrics": metrics, "premium": premium, "correlations": correlations},
         "episodes.json": P.find_stress_episodes(ts),
+        "surface.json": fetch_surface(),
     }
 
 

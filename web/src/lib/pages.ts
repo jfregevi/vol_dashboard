@@ -7,4 +7,5 @@ export const PAGES: PageDef[] = [
   { path: '/regime', label: 'Regime', question: 'Where is uncertainty priced?' },
   { path: '/premium', label: 'Premium', question: 'Is protection expensive?' },
   { path: '/context', label: 'Context', question: 'Is today unusual?' },
+  { path: '/surface', label: 'Surface', question: 'How is implied volatility shaped by tenor and moneyness?' },
 ];

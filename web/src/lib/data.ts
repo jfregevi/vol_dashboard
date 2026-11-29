@@ -1,4 +1,4 @@
-import type { DashboardData, Series } from '../types';
+import type { DashboardData, Series, SurfaceSnapshot } from '../types';
 
 export type RangeKey = '1M' | '1Y' | '5Y' | 'Max';
 
@@ -17,15 +17,37 @@ async function getJson<T>(name: string): Promise<T> {
 /** Only meta.json: cheap check used to detect that new data was generated. */
 export const loadMeta = () => getJson<DashboardData['meta']>('meta.json');
 
+async function loadSurface(): Promise<SurfaceSnapshot> {
+  try {
+    return await getJson<SurfaceSnapshot>('surface.json');
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    return {
+      available: false,
+      symbol: 'SPY',
+      spot: null,
+      snapshotDate: null,
+      snapshotTimestamp: null,
+      moneynessConvention: 'K/S = strike divided by spot; 1.00 is ATM.',
+      moneynessGrid: [],
+      tenors: [],
+      ivPct: [],
+      smiles: [],
+      message: `Surface snapshot could not be loaded (${detail}). Regenerate the data to try again.`,
+    };
+  }
+}
+
 /** Loads every JSON file produced by `python engine/export_json.py`. */
 export async function loadAll(): Promise<DashboardData> {
-  const [meta, series, snapshot, episodes] = await Promise.all([
+  const [meta, series, snapshot, episodes, surface] = await Promise.all([
     getJson<DashboardData['meta']>('meta.json'),
     getJson<DashboardData['series']>('series.json'),
     getJson<DashboardData['snapshot']>('snapshot.json'),
     getJson<DashboardData['episodes']>('episodes.json'),
+    loadSurface(),
   ]);
-  return { meta, series, snapshot, episodes };
+  return { meta, series, snapshot, episodes, surface };
 }
 
 export type Row = Record<string, any> & { date: string };

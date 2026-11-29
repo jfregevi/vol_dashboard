@@ -6,7 +6,7 @@ const R = String.raw;
 
 export type HelpId =
   | 'how-to-read' | 'units' | 'implied' | 'vix' | 'realized' | 'term-structure' | 'premium'
-  | 'percentile' | 'spot-vol-correlation' | 'skew' | 'vvix' | 'examples' | 'conventions' | 'limits';
+  | 'percentile' | 'spot-vol-correlation' | 'surface' | 'skew' | 'vvix' | 'examples' | 'conventions' | 'limits';
 /** Ids that have a "?" popover (all of them are also Help sections). */
 export type InfoId = 'vix' | 'term-structure' | 'skew' | 'vvix' | 'premium' | 'percentile' | 'conventions' | 'units';
 
@@ -116,12 +116,13 @@ export const HELP: HelpSection[] = [
   {
     id: 'how-to-read', title: 'How to read this dashboard',
     body: [
-      'The dashboard has five pages, meant to be read in order, and this Help page.',
+      'The dashboard has six pages, meant to be read in order, and this Help page.',
       '- **Overview**: a one-screen summary of the latest levels, historical readings and spot/vol correlation.',
       '- **Key indicators**: four readings of the S&P 500 options market, each placed in its own history.',
       '- **Regime**: where the market prices uncertainty across maturities (contango or backwardation).',
       '- **Premium**: whether protection is expensive relative to what the index actually did.',
       '- **Context**: every metric ranked against its own history (percentiles and z-scores).',
+      '- **Surface**: a single-day option-chain snapshot plotted across tenor and strike/spot (K/S).',
       '- **Spot/vol correlation** on Overview: how SPX returns and VIX changes have moved together over recent windows.',
       'Readings are descriptive. Nothing here forecasts volatility or prices a product. Examples of use are illustrative.',
     ],
@@ -220,6 +221,17 @@ export const HELP: HelpSection[] = [
     ],
   },
   {
+    id: 'surface', title: 'Single-day volatility surface',
+    body: [
+      'Surface uses the current SPY option chain from Yahoo Finance. Expirations are matched to target tenors (1w, 1m, 2m, 3m and 6m); the displayed DTE is the actual calendar-day distance to the chosen expiration.',
+      R`$$\text{Moneyness} = K/S$$`,
+      'K/S is strike divided by spot: 1.00 is at the money; below 1.00 are lower strikes (typically out-of-the-money puts), and above 1.00 are higher strikes (typically out-of-the-money calls).',
+      'Quotes need open interest of at least 10 or daily volume of at least 5, a positive bid, a non-crossed market, and a relative bid/ask spread no wider than 50% of the midpoint. Trades older than 5 calendar days are rejected as a stale-quote proxy; Yahoo does not provide a separate bid-update timestamp here. Implied volatility must be between 2% and 300%.',
+      'Remaining observations are mapped to a regular K/S grid. Nearby points may be linearly interpolated; wide gaps and values outside the observed range stay blank. Calls and puts remain separate on the 2D smile.',
+      'This is one captured snapshot, not a history. There are no historical surface percentiles, and the dashboard does not infer rich/cheap trades or option structures from it.',
+    ],
+  },
+  {
     id: 'skew', title: 'SKEW',
     body: [
       'On equity indices, out-of-the-money puts almost always trade at a higher implied volatility than equivalent calls, because investors structurally buy crash protection. The SKEW index summarises how much left-tail risk is priced:',
@@ -257,6 +269,7 @@ export const HELP: HelpSection[] = [
       '- **Premium verdict**: based on VIX − realized volatility over the last 21 days, the only version known today.',
       '- **Regime**: sign of VIX3M − VIX. Contango if positive, backwardation otherwise.',
       '- **Stress episodes**: the deepest inversions of VIX3M − VIX (at least 60 trading days apart) among dates where VIX9D, VIX, VIX3M and VIX6M exist (from 2011). They are picked from the data; no event names are assumed.',
+      '- **Surface**: a single SPY snapshot from Yahoo Finance; K/S is strike ÷ spot and tenor labels map to the nearest distinct expiration.',
       '- **Examples of use** are illustrative: they explain how a reading can matter, not what to trade.',
     ],
   },
@@ -264,7 +277,8 @@ export const HELP: HelpSection[] = [
     id: 'limits', title: 'Data and limits',
     body: [
       '- Source: Cboe public historical index files. History differs by series: VIX and SKEW from 1990, VVIX from 2006, VIX6M from 2008, VIX3M from 2009, VIX9D from 2011. Spreads exist only where both legs exist.',
-      '- Index-level data only: there is no historical option chain, strike/delta surface or smile by maturity (1w, 1m, 3m, 6m) here. No rich/cheap option structures are inferred; SKEW is an aggregate measure.',
+      '- The Surface page uses a current Yahoo Finance SPY option-chain snapshot. There is no archived chain or historical strike/delta surface; SKEW remains an aggregate index measure.',
+      '- No historical surface percentiles or rich/cheap option structures are inferred.',
       '- Overlapping windows: consecutive observations of the realized premium share 20 of their 21 days, so statistics such as the share of positive days rest on fewer independent observations than they appear to.',
       '- Educational tool, not investment advice.',
     ],

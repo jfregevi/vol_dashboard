@@ -11,6 +11,7 @@ import { KeyIndicators } from './pages/KeyIndicators';
 import { Overview } from './pages/Overview';
 import { Premium } from './pages/Premium';
 import { Regime } from './pages/Regime';
+import { Surface } from './pages/Surface';
 import { Segmented } from './ui/Segmented';
 
 const POLL_MS = 5 * 60 * 1000;   // check every 5 minutes whether new data was generated
@@ -26,7 +27,7 @@ function useRoute(): Route {
 }
 
 /** Position of a route in the analysis sequence (-1 for Help). */
-const PAGE_INDEX: Record<Route['page'], number> = { overview: 0, indicators: 1, regime: 2, premium: 3, context: 4, help: -1 };
+const PAGE_INDEX: Record<Route['page'], number> = { overview: 0, indicators: 1, regime: 2, premium: 3, context: 4, surface: 5, help: -1 };
 
 export default function App() {
   const [data, setData] = useState<DashboardData | null>(null);
@@ -105,6 +106,7 @@ export default function App() {
         {route.page === 'regime' && <Regime data={data} win={win} />}
         {route.page === 'premium' && <Premium data={data} win={win} />}
         {route.page === 'context' && <Context data={data} win={win} focus={route.param} />}
+        {route.page === 'surface' && <Surface surface={data.surface} />}
         {route.page === 'help' && <Help section={route.param} />}
       </main>
 

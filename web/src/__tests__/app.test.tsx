@@ -16,11 +16,15 @@ import App from '../App';
 
 const DIR = process.env.VOL_TEST_DATA ?? path.resolve(__dirname, '../../public/data');
 let generatedUtc: string | null = null;     // lets a test pretend new data was generated
+let surfaceOverride: any = null;
 
 beforeEach(() => {
   generatedUtc = null;
+  surfaceOverride = null;
   (globalThis as any).fetch = async (url: string) => {
     const name = String(url).split('/').pop()!.split('?')[0];
+    if (name === 'surface.json' && surfaceOverride === 'missing') return { ok: false, status: 404, json: async () => ({}) };
+    if (name === 'surface.json' && surfaceOverride) return { ok: true, status: 200, json: async () => surfaceOverride };
     const data = JSON.parse(fs.readFileSync(path.join(DIR, name), 'utf8'));
     if (name === 'meta.json' && generatedUtc) data.generatedUtc = generatedUtc;
     return { ok: true, status: 200, json: async () => data };
@@ -42,7 +46,7 @@ describe('header and navigation', () => {
     await open('#/', 'Overview');
     expect(document.querySelector('.brand')?.textContent).toBe('Volatility Dashboard');
     const tabs = Array.from(document.querySelectorAll('.tab')).map((t) => t.textContent);
-    expect(tabs).toEqual(['1Overview', '2Key indicators', '3Regime', '4Premium', '5Context', '?Help']);
+    expect(tabs).toEqual(['1Overview', '2Key indicators', '3Regime', '4Premium', '5Context', '6Surface', '?Help']);
     expect(document.querySelector('.asof')?.textContent).toMatch(/Data as of \d+ \w+ \d{4}/);
     expect(document.querySelector('.tab.on')?.textContent).toContain('Overview');
   });
@@ -77,6 +81,52 @@ describe('overview page', () => {
     expect(document.querySelector('.overview-correlation')?.textContent).toContain('VIX daily percentage changes');
     expect(document.querySelector('a[href="#/indicators"]')).toBeTruthy();
     noBrokenText();
+  });
+});
+
+describe('surface page', () => {
+  it('keeps the rest of the dashboard available when no surface export exists', async () => {
+    surfaceOverride = 'missing';
+    await open('#/surface', 'Surface');
+    expect(screen.getByRole('heading', { name: 'Surface data unavailable' })).toBeTruthy();
+    expect(document.body.textContent).toContain('Single-day snapshot only');
+  });
+
+  it('renders the stacked surface and smile and syncs tenor selection from the mesh', async () => {
+    const grid = [0.94, 0.96, 0.98, 1, 1.02, 1.04, 1.06];
+    const calls = [28, 25, 22, 20, 19, 20, 22];
+    const puts = [30, 27, 24, 21, 20, 21, 23];
+    surfaceOverride = {
+      available: true,
+      symbol: 'SPY',
+      spot: 500,
+      snapshotDate: '2026-11-27',
+      snapshotTimestamp: '2026-11-27T21:00:00Z',
+      moneynessConvention: 'K/S = strike divided by spot; 1.00 is ATM.',
+      moneynessGrid: grid,
+      tenors: [
+        { label: '1w', targetDte: 7, expiration: '2026-12-05', dte: 8 },
+        { label: '1m', targetDte: 30, expiration: '2026-12-28', dte: 31 },
+      ],
+      ivPct: [calls, puts],
+      smiles: [
+        { label: '1w', targetDte: 7, expiration: '2026-12-05', dte: 8, callIvPct: calls, putIvPct: puts },
+        { label: '1m', targetDte: 30, expiration: '2026-12-28', dte: 31, callIvPct: puts, putIvPct: calls },
+      ],
+    };
+
+    await open('#/surface', 'Surface');
+
+    const cell = document.querySelector('.surface-cell[data-tenor-index="1"]')!;
+    expect(cell).toBeTruthy();
+    fireEvent.mouseEnter(cell);
+    expect(document.querySelector('.surface-hover')?.textContent).toContain('K/S');
+    fireEvent.click(cell);
+    expect((screen.getByRole('combobox', { name: 'Smile tenor' }) as HTMLSelectElement).value).toBe('1');
+    expect(screen.getByRole('heading', { level: 2, name: /Smile.*1m.*31 DTE/ })).toBeTruthy();
+    expect(document.querySelectorAll('.recharts-line').length).toBe(2);
+    expect(screen.getByText('Call IV')).toBeTruthy();
+    expect(screen.getByText('Put IV')).toBeTruthy();
   });
 });
 
@@ -159,20 +209,21 @@ describe('context page', () => {
     const focused = document.querySelector('tr.focus');
     expect(focused?.textContent).toMatch(/SKEW/);
     expect((focused!.scrollIntoView as any).mock.calls.length).toBeGreaterThan(0);
-    expect(document.querySelector('.pn-next')?.getAttribute('href')).toBe('#/help');
+    expect(document.querySelector('.pn-next')?.getAttribute('href')).toBe('#/surface');
   });
 });
 
 describe('help page', () => {
   it('renders every section with formulas and fills the thresholds', async () => {
     await open('#/help/skew', 'Help');
-    expect(document.querySelectorAll('.learn-section').length).toBe(14);
+    expect(document.querySelectorAll('.learn-section').length).toBe(15);
     expect(document.querySelectorAll('.katex').length).toBeGreaterThan(25);
     expect(document.querySelectorAll('.tex-block').length).toBeGreaterThan(12);
     expect(document.querySelectorAll('.katex-error').length).toBe(0);      // every formula parses
     expect((document.getElementById('help-skew')!.scrollIntoView as any).mock.calls.length).toBeGreaterThan(0);
     expect(document.body.textContent).toMatch(/Below the 20th = low/);
     expect(document.body.textContent).toContain('Spot/vol correlation');
+    expect(document.body.textContent).toContain('Single-day volatility surface');
     noBrokenText();
   });
 });

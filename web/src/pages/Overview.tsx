@@ -28,7 +28,6 @@ export function Overview({ data, win }: { data: DashboardData; win: WindowKey })
   const skewBand = bandOf(percentile(skew, win), meta.thresholds);
   const vvixBand = bandOf(percentile(vvix, win), meta.thresholds);
   const premiumBand = bandOf(percentile(premium, win), meta.thresholds);
-  const vrpBand = bandOf(percentile(vrp, win), meta.thresholds);
 
   return (
     <>

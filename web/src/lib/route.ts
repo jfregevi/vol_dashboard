@@ -1,8 +1,8 @@
-// Hash routing: "#/", "#/indicators", "#/regime", "#/premium", "#/context[/METRIC]", "#/help[/section]".
-export type Page = 'overview' | 'indicators' | 'regime' | 'premium' | 'context' | 'help';
+// Hash routing: "#/", "#/indicators", "#/regime", "#/premium", "#/context[/METRIC]", "#/surface", "#/help[/section]".
+export type Page = 'overview' | 'indicators' | 'regime' | 'premium' | 'context' | 'surface' | 'help';
 export interface Route { page: Page; param: string | null }
 
-const NAMED = ['overview', 'indicators', 'regime', 'premium', 'context', 'help'] as const;
+const NAMED = ['overview', 'indicators', 'regime', 'premium', 'context', 'surface', 'help'] as const;
 
 export function parseHash(hash: string = window.location.hash): Route {
   const path = hash.replace(/^#/, '') || '/';
